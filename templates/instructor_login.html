@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Instructor Login</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: linear-gradient(135deg, #1e1e1e 0%, #2d2d30 100%);
+      color: #ffffff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+    }
+
+    .container {
+      background-color: #252526;
+      padding: 48px 40px;
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+      animation: fadeIn 0.8s ease-in-out;
+      width: 100%;
+      max-width: 480px;
+      border: 1px solid #3e3e42;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .logo {
+      font-size: 48px;
+      margin-bottom: 16px;
+      display: inline-block;
+      animation: pulse 2s ease-in-out infinite;
+      line-height: 1;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    h1 {
+      font-size: 28px;
+      margin: 0 0 8px 0;
+      font-weight: 600;
+      background: linear-gradient(135deg, #238636 0%, #2ea043 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.3;
+    }
+
+    .subtitle {
+      color: #8b949e;
+      margin-bottom: 0;
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 1.5;
+    }
+
+    .info-box {
+      background-color: rgba(88, 166, 255, 0.1);
+      padding: 16px;
+      border-left: 4px solid #0078d4;
+      border-radius: 8px;
+      margin-bottom: 24px;
+      font-size: 14px;
+      color: #c9d1d9;
+      line-height: 1.6;
+    }
+
+    .success-box {
+      background-color: rgba(35, 134, 54, 0.1);
+      padding: 16px;
+      border-left: 4px solid #238636;
+      border-radius: 8px;
+      margin-bottom: 24px;
+      font-size: 14px;
+      color: #3fb950;
+      line-height: 1.6;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .success-box span:first-child {
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .error-message {
+      background-color: rgba(248, 81, 73, 0.1);
+      color: #f85149;
+      padding: 16px;
+      border-radius: 8px;
+      margin-bottom: 24px;
+      font-size: 14px;
+      border: 1px solid rgba(248, 81, 73, 0.3);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .error-message span:first-child {
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 14px;
+      color: #c9d1d9;
+      font-weight: 500;
+    }
+
+    input[type="email"],
+    input[type="text"] {
+      width: 100%;
+      padding: 14px 16px;
+      font-size: 16px;
+      background-color: #1e1e1e;
+      color: #ffffff;
+      border: 2px solid #3e3e42;
+      border-radius: 8px;
+      transition: all 0.3s ease;
+      font-family: 'Inter', sans-serif;
+      line-height: 1.5;
+    }
+
+    input[type="text"] {
+      text-align: center;
+      letter-spacing: 0.3em;
+    }
+
+    input[type="email"] {
+      letter-spacing: normal;
+      text-align: left;
+    }
+
+    input:focus {
+      border-color: #0078d4;
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(0, 120, 212, 0.2);
+    }
+
+    .submit-btn {
+      width: 100%;
+      padding: 16px;
+      margin-top: 24px;
+      font-size: 16px;
+      background: linear-gradient(135deg, #238636 0%, #2ea043 100%);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      font-weight: 600;
+      box-shadow: 0 4px 15px rgba(35, 134, 54, 0.3);
+      font-family: 'Inter', sans-serif;
+      line-height: 1;
+    }
+
+    .submit-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(35, 134, 54, 0.4);
+    }
+
+    .submit-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .submit-btn:disabled {
+      background: #30363d;
+      cursor: not-allowed;
+      opacity: 0.5;
+      box-shadow: none;
+    }
+
+    .back-link {
+      margin-top: 24px;
+      text-align: center;
+    }
+
+    .back-link a, .change-email {
+      color: #58a6ff;
+      text-decoration: none;
+      font-size: 14px;
+      transition: all 0.3s ease;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .back-link a:hover, .change-email:hover {
+      color: #79c0ff;
+      text-decoration: underline;
+    }
+
+    .timer {
+      text-align: center;
+      margin-top: 16px;
+      color: #8b949e;
+      font-size: 14px;
+      padding: 12px;
+      background-color: rgba(139, 148, 158, 0.1);
+      border-radius: 6px;
+      line-height: 1.5;
+    }
+
+    .timer.warning {
+      color: #f85149;
+      font-weight: 600;
+      background-color: rgba(248, 81, 73, 0.1);
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .resend-link {
+      text-align: center;
+      margin-top: 16px;
+      font-size: 14px;
+    }
+
+    .resend-link button {
+      background: none;
+      border: none;
+      color: #58a6ff;
+      cursor: pointer;
+      text-decoration: underline;
+      font-size: 14px;
+      font-weight: 500;
+      padding: 8px 12px;
+      border-radius: 4px;
+      transition: all 0.3s ease;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .resend-link button:hover {
+      color: #79c0ff;
+    }
+
+    .resend-link button:disabled {
+      color: #484f58;
+      cursor: not-allowed;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo">🎓</div>
+      <h1>Instructor Portal</h1>
+      <p class="subtitle">Secure authentication for educators</p>
+    </div>
+
+    {% if error %}
+      <div class="error-message">
+        <span>⚠️</span>
+        <span>{{ error }}</span>
+      </div>
+    {% endif %}
+
+    {% if otp_sent %}
+      <!-- Step 2: Enter OTP -->
+      <div class="success-box">
+        <span>✅</span>
+        <span>OTP sent to <strong>{{ email }}</strong><br>Check your inbox (valid for 3 minutes)</span>
+      </div>
+
+      <form method="POST" action="/instructor/verify-otp">
+        <input type="hidden" name="email" value="{{ email }}">
+        
+        <div class="form-group">
+          <label for="otp">Enter 6-Digit OTP</label>
+          <input 
+            type="text" 
+            id="otp" 
+            name="otp" 
+            placeholder="000000" 
+            maxlength="6"
+            pattern="[0-9]{6}"
+            required 
+            autofocus
+          />
+        </div>
+
+        <button type="submit" class="submit-btn">Verify & Login</button>
+      </form>
+
+      <div class="timer" id="timer">
+        ⏱️ Time remaining: <span id="countdown">3:00</span>
+      </div>
+
+      <div class="resend-link">
+        <button id="resendBtn" onclick="resendOTP()" disabled>
+          Resend OTP (<span id="resendTimer">60</span>s)
+        </button>
+      </div>
+
+      <div class="back-link">
+        <a href="/instructor/login">← Change Email</a>
+      </div>
+
+    {% else %}
+      <!-- Step 1: Enter Email -->
+      <div class="info-box">
+        📧 Enter your institutional email to receive an OTP
+      </div>
+
+      <form method="POST" action="/instructor/send-otp">
+        <div class="form-group">
+          <label for="email">Educational Email</label>
+          <input 
+            type="email" 
+            id="email" 
+            name="email" 
+            placeholder="instructor@university.edu" 
+            required 
+            autofocus
+          />
+        </div>
+
+        <button type="submit" class="submit-btn">Send OTP Code</button>
+      </form>
+
+      <div class="back-link">
+        <a href="/">← Back to Home</a>
+      </div>
+    {% endif %}
+  </div>
+
+  <script>
+    {% if otp_sent %}
+    // Countdown timer (3 minutes)
+    let timeLeft = 180; // 3 minutes in seconds
+    const countdownEl = document.getElementById('countdown');
+    const timerEl = document.getElementById('timer');
+
+    const countdown = setInterval(() => {
+      timeLeft--;
+      const minutes = Math.floor(timeLeft / 60);
+      const seconds = timeLeft % 60;
+      countdownEl.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+      if (timeLeft <= 30) {
+        timerEl.classList.add('warning');
+      }
+
+      if (timeLeft <= 0) {
+        clearInterval(countdown);
+        countdownEl.textContent = 'EXPIRED';
+        alert('OTP has expired. Please request a new one.');
+        window.location.href = '/instructor/login';
+      }
+    }, 1000);
+
+    // Resend button timer (60 seconds)
+    let resendTimeLeft = 60;
+    const resendBtn = document.getElementById('resendBtn');
+    const resendTimerEl = document.getElementById('resendTimer');
+
+    const resendCountdown = setInterval(() => {
+      resendTimeLeft--;
+      resendTimerEl.textContent = resendTimeLeft;
+
+      if (resendTimeLeft <= 0) {
+        clearInterval(resendCountdown);
+        resendBtn.disabled = false;
+        resendBtn.innerHTML = 'Resend OTP';
+      }
+    }, 1000);
+
+    function resendOTP() {
+      const email = document.querySelector('input[name="email"]').value;
+      fetch('/instructor/send-otp', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: `email=${encodeURIComponent(email)}`
+      }).then(response => {
+        if (response.ok) {
+          alert('New OTP sent! Check your email.');
+          window.location.reload();
+        } else {
+          alert('Failed to resend OTP. Please try again.');
+        }
+      });
+    }
+    {% endif %}
+  </script>
+</body>
+</html>

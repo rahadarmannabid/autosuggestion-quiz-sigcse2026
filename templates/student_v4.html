@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Quiz Results</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+      color: #c9d1d9;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+      min-height: 100vh;
+      padding: 20px 15px;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    .results-header {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .results-title {
+      font-size: 2.5rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+      background: linear-gradient(135deg, #58a6ff 0%, #79c0ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .quiz-name {
+      font-size: 1.2rem;
+      color: #8b949e;
+      margin-top: 10px;
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 30px;
+      margin-bottom: 60px;
+    }
+
+    .result-card {
+      background-color: #161b22;
+      border: 2px solid #30363d;
+      border-radius: 12px;
+      padding: 30px;
+      text-align: center;
+      transition: all 0.3s ease;
+    }
+
+    .result-card:hover {
+      border-color: #58a6ff;
+      box-shadow: 0 8px 24px rgba(88, 166, 255, 0.2);
+    }
+
+    .result-card-icon {
+      font-size: 3rem;
+      margin-bottom: 15px;
+    }
+
+    .result-value {
+      font-size: 3rem;
+      font-weight: 700;
+      color: #58a6ff;
+      margin: 10px 0;
+    }
+
+    .result-label {
+      font-size: 0.95rem;
+      color: #8b949e;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .status-section {
+      background-color: #161b22;
+      border: 2px solid #30363d;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 8px 24px;
+      border-radius: 8px;
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+
+    .status-badge.correct {
+      background-color: #238636;
+      color: #ffffff;
+    }
+
+    .status-badge.incomplete {
+      background-color: #d29922;
+      color: #ffffff;
+    }
+
+    .status-message {
+      font-size: 1.3rem;
+      margin-bottom: 10px;
+    }
+
+    .status-description {
+      color: #8b949e;
+      font-size: 1rem;
+    }
+
+    .action-buttons {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 25px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 12px 32px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #238636 0%, #1f6feb 100%);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 16px rgba(35, 134, 54, 0.4);
+    }
+
+    .btn-secondary {
+      background-color: #30363d;
+      color: #c9d1d9;
+    }
+
+    .btn-secondary:hover {
+      background-color: #484f58;
+      transform: translateY(-2px);
+    }
+
+    .details-section {
+      background-color: #161b22;
+      border: 2px solid #30363d;
+      border-radius: 12px;
+      padding: 30px;
+      margin-top: 40px;
+    }
+
+    .details-title {
+      font-size: 1.2rem;
+      font-weight: 600;
+      margin-bottom: 15px;
+      color: #58a6ff;
+    }
+
+    .detail-item {
+      padding: 15px;
+      background-color: #0d1117;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .detail-label {
+      color: #8b949e;
+    }
+
+    .detail-value {
+      color: #c9d1d9;
+      font-weight: 600;
+    }
+
+    /* Answer Table Styles */
+    .answers-section {
+      background-color: #161b22;
+      border: 2px solid #30363d;
+      border-radius: 12px;
+      padding: 20px;
+      margin-top: 20px;
+      overflow-x: auto;
+    }
+
+    .answers-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+    }
+
+    .answers-table thead {
+      background-color: #0d1117;
+    }
+
+    .answers-table th {
+      padding: 10px;
+      text-align: left;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #8b949e;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 2px solid #30363d;
+    }
+
+    .answers-table td {
+      padding: 10px;
+      border-bottom: 1px solid #30363d;
+      font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+      font-size: 0.85rem;
+    }
+
+    .answers-table tr:hover {
+      background-color: #0d1117;
+    }
+
+    .code-cell {
+      max-width: 300px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .status-icon {
+      font-size: 1.2rem;
+      display: inline-block;
+    }
+
+    .status-correct {
+      color: #3fb950;
+    }
+
+    .status-wrong {
+      color: #f85149;
+    }
+
+    .summary-section {
+      background-color: #161b22;
+      border: 2px solid #30363d;
+      border-radius: 12px;
+      padding: 20px;
+      margin-top: 20px;
+      text-align: center;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      margin-top: 15px;
+    }
+
+    .summary-card {
+      background-color: #0d1117;
+      padding: 20px;
+      border-radius: 8px;
+      border: 1px solid #30363d;
+    }
+
+    .summary-number {
+      font-size: 2.5rem;
+      font-weight: 700;
+      margin: 10px 0;
+    }
+
+    .summary-number.correct {
+      color: #3fb950;
+    }
+
+    .summary-number.wrong {
+      color: #f85149;
+    }
+
+    .summary-number.total {
+      color: #58a6ff;
+    }
+
+    .summary-label {
+      font-size: 0.9rem;
+      color: #8b949e;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    @media (max-width: 768px) {
+      .results-title {
+        font-size: 2rem;
+      }
+
+      .result-value {
+        font-size: 2.5rem;
+      }
+
+      .results-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .action-buttons {
+        flex-direction: column;
+      }
+
+      .btn {
+        width: 100%;
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="results-header">
+      <h1 class="results-title">📊 Quiz Results</h1>
+      <p class="quiz-name">{{ quiz_name }}</p>
+    </div>
+
+    <div class="status-section">
+      {% if is_correct %}
+      <span class="status-badge correct">✅ CORRECT</span>
+      <p class="status-message">Congratulations! 🎉</p>
+      <p class="status-description">Your solution matches the expected output. Excellent work!</p>
+      {% else %}
+      <span class="status-badge incomplete">⚠️ INCOMPLETE</span>
+      <p class="status-message">Keep Practicing! 💪</p>
+      <p class="status-description">Your solution needs some adjustments. Review and try again!</p>
+      {% endif %}
+    </div>
+
+    {% if logged_answers %}
+    <div class="answers-section">
+      <h2 class="details-title">📊 Your Answer History</h2>
+      <table class="answers-table">
+        <thead>
+          <tr>
+            <th>Line #</th>
+            <th>Selected Code</th>
+            <th>Correct Code</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for answer in logged_answers %}
+          <tr>
+            <td>{{ answer.line_number }}</td>
+            <td class="code-cell">{{ answer.selected_code }}</td>
+            <td class="code-cell">{{ answer.correct_code }}</td>
+            <td>
+              <span class="status-icon {% if answer.is_correct %}status-correct{% else %}status-wrong{% endif %}">
+                {% if answer.is_correct %}✅{% else %}❌{% endif %}
+              </span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="summary-section">
+      <h2 class="details-title">📈 Summary</h2>
+      <div class="summary-grid">
+        <div class="summary-card">
+          <div class="summary-number correct">{{ correct_count }}</div>
+          <div class="summary-label">Correct Answers</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-number wrong">{{ wrong_count }}</div>
+          <div class="summary-label">Wrong Answers</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-number total">{{ total_answers }}</div>
+          <div class="summary-label">Total Attempts</div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="action-buttons">
+      <button class="btn btn-primary" onclick="window.location.href='/student_v1.html'">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M2 8a.5.5 0 01.5-.5h12a.5.5 0 010 1H2.5A.5.5 0 012 8z"/>
+          <path d="m3.146 4.146l.707.707a.5.5 0 01-.707.707L2.5 5.207 1.854 4.56a.5.5 0 11.707-.707l.586.586z"/>
+          <path d="m3.146 11.854l-.586.586a.5.5 0 11-.707-.707l.646-.646.647.646a.5.5 0 01-.707.707z"/>
+        </svg>
+        Take Another Quiz
+      </button>
+
+      <button class="btn btn-secondary" onclick="window.location.href='/student_v1.html'">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M8 0a8 8 0 110 16A8 8 0 018 0zM6.5 11l-3-3a.5.5 0 01.707-.707L6.5 9.586l4.146-4.147a.5.5 0 01.707.707l-4.5 4.5a.5.5 0 01-.707 0z"/>
+        </svg>
+        Go Home
+      </button>
+    </div>
+  </div>
+</body>
+</html>

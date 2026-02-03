@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Instructor Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Fira Code', monospace;
+    }
+
+    body {
+      background-color: #0e1117;
+      color: #c9d1d9;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+    }
+
+    .navbar {
+      background-color: #161b22;
+      padding: 20px 40px;
+      border-bottom: 1px solid #30363d;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .navbar h1 {
+      margin: 0;
+      color: #58a6ff;
+      font-size: 1.5rem;
+    }
+
+    .nav-buttons {
+      display: flex;
+      gap: 15px;
+    }
+
+    .nav-btn {
+      padding: 8px 16px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-family: 'Fira Code', monospace;
+      font-size: 0.9rem;
+      transition: all 0.3s ease;
+    }
+
+    .nav-btn.create {
+      background-color: #238636;
+      color: white;
+    }
+
+    .nav-btn.create:hover {
+      background-color: #2ea043;
+      transform: translateY(-2px);
+    }
+
+    .nav-btn.logout {
+      background-color: #da3633;
+      color: white;
+    }
+
+    .nav-btn.logout:hover {
+      background-color: #f85149;
+      transform: translateY(-2px);
+    }
+
+    .container {
+      padding: 40px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .welcome {
+      margin-bottom: 40px;
+    }
+
+    .welcome h2 {
+      color: #c9d1d9;
+      margin: 0 0 10px 0;
+    }
+
+    .email-display {
+      color: #8b949e;
+      font-size: 0.95rem;
+    }
+
+    .section-title {
+      color: #58a6ff;
+      font-size: 1.3rem;
+      margin-bottom: 20px;
+      border-bottom: 2px solid #30363d;
+      padding-bottom: 10px;
+    }
+
+    .quiz-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+      gap: 20px;
+    }
+
+    .quiz-card {
+      background-color: #161b22;
+      padding: 25px;
+      border-radius: 8px;
+      border: 1px solid #30363d;
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+
+    .quiz-card:hover {
+      border-color: #58a6ff;
+      box-shadow: 0 0 15px rgba(88, 166, 255, 0.2);
+      transform: translateY(-2px);
+    }
+
+    .quiz-title {
+      color: #58a6ff;
+      font-size: 1.2rem;
+      margin: 0 0 15px 0;
+      word-break: break-word;
+    }
+
+    .quiz-info {
+      color: #8b949e;
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+    }
+
+    .quiz-info-label {
+      font-weight: bold;
+      color: #c9d1d9;
+    }
+
+    .quiz-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .action-btn {
+      flex: 1;
+      padding: 8px 12px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: 'Fira Code', monospace;
+      font-size: 0.85rem;
+      transition: all 0.3s ease;
+    }
+
+    .action-btn.view {
+      background-color: #58a6ff;
+      color: #0e1117;
+    }
+
+    .action-btn.view:hover {
+      background-color: #79c0ff;
+    }
+
+    .action-btn.copy {
+      background-color: #30363d;
+      color: #c9d1d9;
+    }
+
+    .action-btn.copy:hover {
+      background-color: #484f58;
+    }
+
+    .action-btn.delete {
+      background-color: #da3633;
+      color: white;
+    }
+
+    .action-btn.delete:hover {
+      background-color: #f85149;
+    }
+
+    .action-btn.copy:hover {
+      background-color: #484f58;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: #8b949e;
+    }
+
+    .empty-state-icon {
+      font-size: 3rem;
+      margin-bottom: 20px;
+    }
+
+    .empty-state-text {
+      font-size: 1.1rem;
+      margin-bottom: 30px;
+    }
+
+    .empty-state-btn {
+      padding: 12px 24px;
+      background-color: #238636;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: 'Fira Code', monospace;
+      font-size: 1rem;
+      transition: all 0.3s ease;
+    }
+
+    .empty-state-btn:hover {
+      background-color: #2ea043;
+      transform: translateY(-2px);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 15px;
+      margin-bottom: 40px;
+    }
+
+    .stat-card {
+      background-color: #161b22;
+      padding: 20px;
+      border-radius: 8px;
+      border: 1px solid #30363d;
+      text-align: center;
+    }
+
+    .stat-number {
+      color: #58a6ff;
+      font-size: 2rem;
+      font-weight: bold;
+      margin: 0;
+    }
+
+    .stat-label {
+      color: #8b949e;
+      font-size: 0.9rem;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 768px) {
+      .navbar {
+        flex-direction: column;
+        gap: 15px;
+      }
+
+      .container {
+        padding: 20px;
+      }
+
+      .quiz-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="navbar">
+    <h1>📚 Instructor Dashboard</h1>
+    <div class="nav-buttons">
+      <button class="nav-btn create" onclick="window.location.href='/teacher_v1.html'">
+        + Create New Quiz
+      </button>
+      <button class="nav-btn logout" onclick="window.location.href='/auth/logout'">
+        Logout
+      </button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="welcome">
+      <h2>Welcome, Instructor!</h2>
+      <p class="email-display">📧 {{ instructor_email }}</p>
+    </div>
+
+    {% if tests %}
+      <div class="stats">
+        <div class="stat-card">
+          <p class="stat-number">{{ tests|length }}</p>
+          <p class="stat-label">Quizzes Created</p>
+        </div>
+      </div>
+
+      <h3 class="section-title">Your Quizzes</h3>
+      <div class="quiz-grid">
+        {% for test in tests %}
+          <div class="quiz-card">
+            <h4 class="quiz-title">{{ test.testName }}</h4>
+            
+            <div class="quiz-info">
+              <span class="quiz-info-label">Created:</span> 
+              {{ test.created_at[:10] if test.created_at else "N/A" }}
+            </div>
+            
+            <div class="quiz-info">
+              <span class="quiz-info-label">Students:</span> 
+              {{ test.participants_id|length if test.participants_id else 0 }}
+            </div>
+            
+            <div class="quiz-info">
+              <span class="quiz-info-label">Time Limit:</span> 
+              {{ test.time }} minutes
+            </div>
+
+            <div class="quiz-info">
+              <span class="quiz-info-label">Max Attempts:</span> 
+              {{ test.max_attempt }}
+            </div>
+
+            <div class="quiz-actions">
+              <a href="/teacher_v2.html?assignment_id={{ test.assignment_id }}" class="action-btn view">
+                📄 View Details
+              </a>
+              <button class="action-btn copy" onclick="copyToClipboard('{{ test.assignment_id }}')">
+                🔗 Copy ID
+              </button>
+              <button class="action-btn delete" onclick="deleteQuiz('{{ test.assignment_id }}', '{{ test.testName }}')">
+                🗑️ Delete
+              </button>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-state-icon">🎯</div>
+        <p class="empty-state-text">You haven't created any quizzes yet.</p>
+        <button class="empty-state-btn" onclick="window.location.href='/teacher_v1.html'">
+          Create Your First Quiz
+        </button>
+      </div>
+    {% endif %}
+  </div>
+
+  <script>
+    function copyToClipboard(text) {
+      navigator.clipboard.writeText(text).then(() => {
+        alert('Quiz ID copied to clipboard!');
+      }).catch(() => {
+        alert('Failed to copy. Try manually: ' + text);
+      });
+    }
+
+    function deleteQuiz(quizId, quizName) {
+      if (confirm(`Are you sure you want to delete "${quizName}"?\n\nThis action cannot be undone!`)) {
+        fetch(`/instructor/delete-quiz/${quizId}`, {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json'
+          }
+        })
+        .then(response => response.json())
+        .then(data => {
+          if (data.success) {
+            alert('Quiz deleted successfully!');
+            window.location.reload();
+          } else {
+            alert('Failed to delete quiz: ' + (data.error || 'Unknown error'));
+          }
+        })
+        .catch(error => {
+          alert('Error deleting quiz: ' + error);
+        });
+      }
+    }
+  </script>
+</body>
+</html>

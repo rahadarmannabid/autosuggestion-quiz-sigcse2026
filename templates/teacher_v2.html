@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Test Summary</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Fira Code', monospace;
+    }
+
+    body {
+      background-color: #0e1117;
+      color: #c9d1d9;
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .header {
+      background-color: #161b22;
+      padding: 15px 30px;
+      border-bottom: 1px solid #30363d;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .header h1 {
+      font-size: 1.5rem;
+      color: #58a6ff;
+      margin: 0;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn {
+      padding: 8px 16px;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      background-color: #21262d;
+      color: #c9d1d9;
+      cursor: pointer;
+      font-family: 'Fira Code', monospace;
+      font-size: 0.85rem;
+      transition: all 0.3s ease;
+    }
+
+    .btn:hover {
+      background-color: #30363d;
+      border-color: #58a6ff;
+    }
+
+    .split-view {
+      display: flex;
+      height: calc(100vh - 65px);
+    }
+
+    .left-panel {
+      width: 50%;
+      background-color: #0d1117;
+      overflow-y: auto;
+      padding: 30px;
+      border-right: 1px solid #30363d;
+    }
+
+    .right-panel {
+      width: 50%;
+      background-color: #161b22;
+      overflow-y: auto;
+      padding: 30px;
+    }
+
+    .section {
+      margin-bottom: 30px;
+    }
+
+    .section-title {
+      color: #8b949e;
+      font-size: 0.9rem;
+      font-weight: bold;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .section-content {
+      background-color: #161b22;
+      padding: 15px;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      color: #c9d1d9;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .right-panel .section-content {
+      background-color: #0d1117;
+    }
+
+    .quiz-title {
+      font-size: 1.5rem;
+      color: #58a6ff;
+      margin-bottom: 20px;
+      font-weight: bold;
+    }
+
+    .meta-info {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+      padding: 15px;
+      background-color: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+    }
+
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .meta-label {
+      color: #8b949e;
+      font-size: 0.75rem;
+      margin-bottom: 5px;
+    }
+
+    .meta-value {
+      color: #c9d1d9;
+      font-size: 0.9rem;
+      font-weight: bold;
+    }
+
+    code {
+      font-family: 'Fira Code', monospace;
+      font-size: 0.9rem;
+      background-color: #0d1117;
+      display: block;
+      padding: 20px;
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      overflow-x: auto;
+      white-space: pre;
+      line-height: 1.6;
+    }
+
+    .solution-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+
+    .solution-title {
+      color: #58a6ff;
+      font-size: 1.2rem;
+      font-weight: bold;
+    }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      font-weight: bold;
+    }
+
+    .badge-success {
+      background-color: #238636;
+      color: #ffffff;
+    }
+
+    /* Scrollbar styling */
+    .left-panel::-webkit-scrollbar,
+    .right-panel::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .left-panel::-webkit-scrollbar-track,
+    .right-panel::-webkit-scrollbar-track {
+      background: #0d1117;
+    }
+
+    .left-panel::-webkit-scrollbar-thumb,
+    .right-panel::-webkit-scrollbar-thumb {
+      background: #30363d;
+      border-radius: 4px;
+    }
+
+    .left-panel::-webkit-scrollbar-thumb:hover,
+    .right-panel::-webkit-scrollbar-thumb:hover {
+      background: #484f58;
+    }
+
+    @media (max-width: 768px) {
+      .split-view {
+        flex-direction: column;
+        height: auto;
+      }
+
+      .left-panel,
+      .right-panel {
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid #30363d;
+      }
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    .split-view {
+      animation: fadeIn 0.5s ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>📝 Test Summary</h1>
+    <div class="header-actions">
+      <button class="btn" onclick="window.location.href='/instructor/dashboard'">📊 Dashboard</button>
+      <button class="btn" onclick="window.location.href='/teacher_v1.html'">+ Create New Quiz</button>
+    </div>
+  </div>
+
+  <div class="split-view">
+    <!-- LEFT PANEL: Description -->
+    <div class="left-panel">
+      <div class="quiz-title">{{ testName }}</div>
+
+      <div class="meta-info">
+        <div class="meta-item">
+          <span class="meta-label">TIME LIMIT</span>
+          <span class="meta-value">{{ time if time > 0 else '∞' }} {{ 'min' if time > 0 else 'Unlimited' }}</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">MAX ATTEMPTS</span>
+          <span class="meta-value">{{ max_attempt }}</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">PARTICIPANTS</span>
+          <span class="meta-value">{{ participants_id|length if participants_id else 'Public' }}</span>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Problem Description</div>
+        <div class="section-content">{{ problemStatement }}</div>
+      </div>
+
+      {% if constraints and constraints.strip() %}
+      <div class="section">
+        <div class="section-title">Constraints</div>
+        <div class="section-content">{{ constraints }}</div>
+      </div>
+      {% endif %}
+
+      {% if testCases and testCases.strip() %}
+      <div class="section">
+        <div class="section-title">Test Cases</div>
+        <div class="section-content">{{ testCases }}</div>
+      </div>
+      {% endif %}
+
+      {% if participants_id %}
+      <div class="section">
+        <div class="section-title">Registered Participants</div>
+        <div class="section-content">{{ participants_id|join(', ') }}</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- RIGHT PANEL: Solution -->
+    <div class="right-panel">
+      <div class="solution-header">
+        <span class="solution-title">AI Generated Solution</span>
+        <span class="badge badge-success">✓ READY</span>
+      </div>
+
+      <div class="section">
+        <pre><code class="language-python">{{ solution | replace('```python', '') | replace('```', '') | safe }}</code></pre>
+      </div>
+    </div>
+  </div>
+
+  {% if message %}
+  <div style="position: fixed; bottom: 20px; right: 20px; background-color: #238636; padding: 15px 20px; border-radius: 6px; color: #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.3);">
+    {{ message }}
+  </div>
+  {% endif %}
+</body>
+</html>
