@@ -1,258 +1,451 @@
 # AutoSuggestion Quiz Platform
 
-A real-time, web-based interactive coding quiz platform designed for programming education research. Built for studying the impact of AI-powered code suggestions on learning outcomes, this system provides instructors with tools to create line-by-line Python coding exercises and offers students a VS Code-inspired coding environment with GitHub Copilot-style inline suggestions.
+[![Python 3.8+](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://www.python.org/downloads/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.95+-green.svg)](https://fastapi.tiangolo.com/)
+[![Firebase](https://img.shields.io/badge/Firebase-Realtime%20DB-orange.svg)](https://firebase.google.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> **Research Context**: This platform is designed for academic research in computer science education, specifically examining how different code suggestion interfaces affect student learning and code comprehension.
+A professional, real-time interactive coding quiz platform designed for programming education research. This system allows instructors to create line-by-line Python coding exercises while students practice in a VS Code-inspired environment with GitHub Copilot-style inline code suggestions.
 
-## Features
+### 🎯 Use Cases
+- **Academic Research**: Study how AI code suggestions affect student learning and code comprehension
+- **Programming Education**: Create structured coding exercises with real-time feedback
+- **Assessment**: Evaluate student understanding through guided coding challenges
+- **Interactive Learning**: Provide immediate feedback with integrated code execution
+
+## ✨ Key Features
 
 ### For Instructors
-- **Quiz Management Dashboard**: Create, configure, and manage coding assignments
-- **AI-Powered Content Generation**: Automatically generate solution code and distractor options using OpenAI integration
-- **Real-Time Monitoring**: Track student progress and submission statistics through Firebase Realtime Database
-- **Configurable Parameters**: Set maximum attempts per line, time limits, and participant access control
+- 📊 **Quiz Management Dashboard**: Create, configure, and manage coding assignments with an intuitive interface
+- 🤖 **AI-Powered Content Generation**: Automatically generate correct solutions and distractor options using OpenAI API
+- 📈 **Real-Time Analytics**: Track student progress with detailed submission statistics and performance metrics
+- ⚙️ **Flexible Configuration**: Control attempt limits, constraints, test cases, and participant access
+- 🔐 **Secure Access**: Instructor-only protected dashboard with access code authentication
 
 ### For Students
-- **VS Code-Style Interface**: Professional code editor with Prism.js syntax highlighting
-- **GitHub Copilot-Inspired Suggestions**: Inline code suggestions with keyboard and mouse selection
-- **Real-Time Execution**: Run Python code directly in the browser with live terminal output
-- **Detailed Performance Analytics**: View comprehensive results including line-by-line accuracy tracking
-- **WebSocket Communication**: Low-latency real-time question delivery and progress synchronization
+- 💻 **VS Code-Inspired Editor**: Professional code editor with syntax highlighting powered by Prism.js
+- 💡 **Smart Suggestions**: GitHub Copilot-style inline suggestions with click or keyboard selection (1/2/3)
+- ▶️ **Live Code Execution**: Run Python code directly in the browser with real-time output and error messages
+- 📊 **Detailed Results**: Comprehensive performance analytics showing correct/incorrect selections and accuracy metrics
+- ⚡ **Real-Time Sync**: WebSocket-powered low-latency communication for seamless question delivery and progress tracking
 
-## Technology Stack
+## 🛠️ Technology Stack
 
-**Backend**
-- FastAPI (Python web framework)
-- Firebase Admin SDK (Real-time database & authentication)
-- WebSocket (Real-time bidirectional communication)
-- Jinja2 (Server-side templating)
+| Layer | Technologies |
+|-------|--------------|
+| **Backend** | FastAPI, WebSocket, Jinja2, Python 3.8+ |
+| **Frontend** | Vanilla JavaScript, Prism.js 1.29.0, CSS3 (VS Code Dark Theme) |
+| **Database** | Firebase Realtime Database |
+| **AI/ML** | OpenAI API (GPT-3.5/GPT-4) |
+| **Deployment** | Any Python ASGI server (uvicorn, gunicorn) |
 
-**Frontend**
-- Vanilla JavaScript (No framework dependencies)
-- Prism.js 1.29.0 (Syntax highlighting)
-- CSS3 with VS Code Dark Theme styling
-- WebSocket Client API
-
-**Infrastructure**
-- Firebase Realtime Database (Data persistence)
-- OpenAI API (Code generation - optional)
-- Python 3.8+ (Runtime environment)
-
-## Architecture
+## 📁 Project Structure
 
 ```
 autosuggestion-quiz-sigcse2026/
-├── main.py                     # FastAPI application & API endpoints
-├── quiz.py                     # Code generation & distractor logic
-├── compiler.py                 # Safe Python code execution sandbox
-├── requirements.txt            # Python dependencies
-├── .env                        # Environment configuration (not tracked)
-├── .gitignore                 # Git ignore rules
-├── templates/
-│   ├── home.html              # Landing page
-│   ├── instructor_login.html  # Instructor authentication
-│   ├── instructor_dashboard.html  # Quiz management interface
-│   ├── student_v1.html        # Student login & quiz selection
-│   ├── student_v2.html        # Main quiz interface (coding environment)
-│   └── student_v4.html        # Results & analytics page
-└── static/                    # CSS, JS, and static assets
+├── main.py                      # FastAPI application & REST API endpoints
+├── quiz.py                      # AI-powered code and distractor generation
+├── compiler.py                  # Safe Python code execution sandbox
+├── requirements.txt             # Python package dependencies
+├── .env                         # Environment configuration (not committed)
+├── .gitignore                   # Git ignore rules
+├── README.md                    # This file
+├── templates/                   # Jinja2 HTML templates
+│   ├── home.html               # Landing page
+│   ├── instructor_login.html   # Instructor authentication
+│   ├── instructor_dashboard.html # Quiz creation and management
+│   ├── student_v1.html         # Student login and quiz selection
+│   ├── student_v2.html         # Main quiz coding environment
+│   └── student_v4.html         # Results and performance analytics
+└── static/                      # CSS and JavaScript assets
+    ├── styles/                  # Stylesheets
+    └── js/                      # Client-side scripts
 ```
 
-## Installation
+## 🚀 Quick Start
 
 ### Prerequisites
-- Python 3.8 or higher
-- pip (Python package manager)
-- Firebase project with Realtime Database enabled
-- OpenAI API key (optional, for AI-powered code generation)
+- **Python 3.8 or higher** ([Download](https://www.python.org/downloads/))
+- **pip** (included with Python)
+- **Git** for cloning the repository
+- **Firebase Project** with Realtime Database enabled ([Setup Guide](https://firebase.google.com/docs/database/quickstart))
+- **OpenAI API Key** for code generation ([Get API Key](https://platform.openai.com/api-keys))
 
-### Quick Start
+### 1️⃣ Clone the Repository
 
-1. **Clone the repository**
 ```bash
 git clone https://github.com/rahadarmannabid/autosuggestion-quiz-sigcse2026.git
 cd autosuggestion-quiz-sigcse2026
 ```
 
-2. **Create virtual environment**
+### 2️⃣ Create Virtual Environment
+
+**macOS/Linux:**
 ```bash
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+python3 -m venv venv
+source venv/bin/activate
 ```
 
-3. **Install dependencies**
+**Windows:**
 ```bash
+python -m venv venv
+venv\Scripts\activate
+```
+
+### 3️⃣ Install Dependencies
+
+```bash
+pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-4. **Configure environment variables**
+### 4️⃣ Configure Environment Variables
 
 Create a `.env` file in the root directory:
 
-```env
-# Firebase Configuration (from Firebase Console > Project Settings > Service Accounts)
-FIREBASE_PROJECT_ID=your-project-id
-FIREBASE_DATABASE_URL=https://your-project-id.firebaseio.com
-FIREBASE_CLIENT_EMAIL=firebase-adminsdk@your-project-id.iam.gserviceaccount.com
-FIREBASE_CLIENT_ID=your-client-id
-FIREBASE_PRIVATE_KEY_ID=your-private-key-id
-FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nYour-Private-Key-Here\n-----END PRIVATE KEY-----\n"
-FIREBASE_CLIENT_CERT_URL=https://www.googleapis.com/robot/v1/metadata/x509/...
-
-# Access Control
-TEACHER_ACCESS_CODE=your-secure-teacher-password
-
-# Optional: OpenAI Integration
-OPENAI_API_KEY=sk-your-openai-api-key
+```bash
+cp .env.example .env  # If .env.example exists, or create manually
 ```
 
-> **Security Note**: Never commit the `.env` file. It's already included in `.gitignore`.
+Edit `.env` with your credentials:
 
-5. **Launch the application**
+```env
+# ============ OpenAI Configuration ============
+OPENAI_API_KEY=sk-your-openai-api-key-here
+
+# ============ Firebase Admin SDK Configuration ============
+# Get these from Firebase Console > Project Settings > Service Accounts
+FIREBASE_PROJECT_ID=your-project-id
+FIREBASE_DATABASE_URL=https://your-project-id.firebaseio.com
+FIREBASE_PRIVATE_KEY_ID=your-private-key-id
+FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nYour-Key\n-----END PRIVATE KEY-----\n"
+FIREBASE_CLIENT_EMAIL=firebase-adminsdk@your-project-id.iam.gserviceaccount.com
+FIREBASE_CLIENT_ID=your-client-id
+FIREBASE_CLIENT_CERT_URL=https://www.googleapis.com/robot/v1/metadata/x509/...
+
+# ============ Email Configuration ============
+SMTP_SERVER=smtp.gmail.com
+SMTP_PORT=587
+EMAIL_ADDRESS=your-email@gmail.com
+EMAIL_PASSWORD=your-app-password  # Use Google App Password, not account password
+
+# ============ Security Configuration ============
+SECRET_KEY=your-very-secure-random-key-change-in-production
+ALLOWED_EDU_DOMAINS=gmail.com,edu.com,university.edu
+```
+
+> ⚠️ **IMPORTANT**: Never commit the `.env` file. It's already in `.gitignore`.
+
+**Need help with Firebase setup?** [Firebase Admin SDK Setup Guide](https://firebase.google.com/docs/admin/setup)
+
+### 5️⃣ Launch the Application
+
 ```bash
 uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-The application will be available at `http://localhost:8000`
+Output:
+```
+INFO:     Started server process [12345]
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+```
 
-## Usage
+### 6️⃣ Access the Application
 
-### Creating a Quiz (Instructor)
+Open your browser and navigate to:
+- **Home**: http://localhost:8000
+- **Student Portal**: http://localhost:8000/student_v1.html
+- **Instructor Portal**: http://localhost:8000/instructor_login.html
 
-1. Navigate to `/instructor_login.html`
-2. Enter the instructor access code
-3. In the dashboard:
-   - **Test Name**: Unique identifier for the quiz
-   - **Problem Statement**: Coding challenge description
-   - **Max Attempts**: Attempts allowed per line (default: 3)
-   - **Participant Emails**: Comma-separated list of authorized student emails
-4. Click **Generate Quiz** to create the assignment
+---
 
-### Taking a Quiz (Student)
+## 📚 Usage Guide
 
-1. Navigate to `/student_v1.html`
-2. Enter your email address
-3. Select an available quiz from your assignments
-4. Complete the quiz line-by-line:
-   - Review code suggestions
-   - Select the correct line using mouse click or keyboard (1/2/3)
-   - Use **Run Code** button to test your solution
-   - Click **Submit Quiz** when complete
-5. Review detailed performance analytics
+### For Instructors
 
-## Database Schema
+1. **Navigate to Instructor Portal**
+   - Visit http://localhost:8000/instructor_login.html
+   - Enter the instructor access code from `.env` (SECRET_KEY)
 
-### Firebase Realtime Database Structure
+2. **Create a Quiz**
+   - **Test Name**: Unique identifier (e.g., "Python Loops Assignment 1")
+   - **Problem Statement**: Describe the coding challenge
+   - **Solution Code**: Provide the correct Python code
+   - **Max Attempts**: Set attempts per line (default: 3)
+   - **Participant Emails**: Add authorized student emails (comma-separated)
 
+3. **Generate Quiz**
+   - Click "Generate Quiz" button
+   - System auto-generates distractor options using OpenAI
+   - Quiz is now available for students
+
+### For Students
+
+1. **Login**
+   - Visit http://localhost:8000/student_v1.html
+   - Enter your email address
+   - Select an available quiz
+
+2. **Complete the Quiz**
+   - Read the problem statement in the left sidebar
+   - Select code suggestions for each line (click or press 1/2/3)
+   - Use "Run Code" button to test your solution
+   - Review output in the terminal section
+
+3. **Submit and Review Results**
+   - Click "Submit Quiz" when done
+   - View detailed analytics:
+     - Line-by-line accuracy tracking
+     - Correct vs. incorrect selections
+     - Performance summary
+
+---
+
+## 🏗️ Architecture & Data Flow
+
+### WebSocket Communication
+```
+Student Browser <--WebSocket--> FastAPI Server <--Firebase--> Database
+                    (Real-time Q&A delivery)
+```
+
+### Firebase Data Structure
 ```
 firebase-root/
-├── assignments/
+├── assignments/                          # Quiz metadata
 │   └── {assignment_id}/
-│       ├── testName: string
-│       ├── problemStatement: string
-│       ├── solution: string (correct code)
-│       ├── maxAttempts: number
-│       ├── participants_id: array<string>
-│       └── createdAt: timestamp
+│       ├── testName, problemStatement, solution, etc.
 │
-├── scores/
-│   └── {assignment_id}/
-│       └── {registered|_unregistered}/
-│           └── {sanitized_email}/
-│               └── {timestamp}/
-│                   ├── Line: number
-│                   ├── Answer: string
-│                   ├── CorrectAnswer: string
-│                   ├── Correct: boolean
-│                   ├── Attempt: number
-│                   └── Time: string
+├── scores/                               # Student answers
+│   └── {assignment_id}/{group}/{email}/{timestamp}/
+│       ├── Line, Answer, CorrectAnswer, Correct, Attempt, etc.
 │
-├── completion/
-│   └── {assignment_id}/
-│       └── {sanitized_email}/
-│           ├── completed_at: timestamp
-│           └── code_submitted: string
+├── completion/                           # Submission tracking
+│   └── {assignment_id}/{email}/
+│       └── completed_at, code_submitted
 │
-└── progress/
-    └── {assignment_id}/
-        └── {sanitized_email}/
-            ├── current_line: number
-            └── editor_lines: array<string>
+└── progress/                             # Session progress
+    └── {assignment_id}/{email}/
+        └── current_line, editor_lines
 ```
 
-## API Endpoints
+---
 
-### Public Routes
-- `GET /` - Landing page
-- `GET /student_v1.html` - Student login
-- `GET /instructor_login.html` - Instructor login
+## 🔌 API Reference
 
-### Student Routes
+### REST Endpoints
+
+#### Authentication
 - `POST /authenticate_student` - Validate student email
-- `GET /student_v2.html` - Quiz interface
-- `POST /run_code` - Execute Python code
-- `POST /student_submit` - Submit quiz and view results
-- `POST /log_answer` - Log individual answer attempts
+- `POST /authenticate_teacher` - Validate instructor credentials
+
+#### Student Routes
+- `POST /run_code` - Execute Python code safely
+- `POST /student_submit` - Submit quiz and get results
+- `POST /log_answer` - Log individual answer attempt
 - `POST /save_progress` - Save quiz progress
 
-### Instructor Routes
-- `POST /authenticate_teacher` - Validate instructor credentials
-- `GET /instructor_dashboard.html` - Quiz management dashboard
-- `POST /generate_quiz` - Create new quiz assignment
-- `GET /get_assignments` - Retrieve all assignments
-- `DELETE /delete_assignment/{assignment_id}` - Remove assignment
+#### Instructor Routes
+- `POST /generate_quiz` - Create new assignment
+- `GET /get_assignments` - Fetch all quizzes
+- `DELETE /delete_assignment/{id}` - Remove assignment
 
-### WebSocket Routes
+#### WebSocket
 - `WS /ws/code/step/{assignment_id}` - Real-time question delivery
 
-## Security Considerations
+---
 
-- **Environment Variables**: All sensitive credentials stored in `.env` file (excluded from version control)
-- **Access Control**: Student authorization validated against registered participant lists
-- **Input Sanitization**: Firebase keys sanitized to prevent injection attacks
-- **Code Execution**: Python code runs in isolated StringIO sandbox with error handling
-- **Authentication**: Instructor access protected by secure access code
+## 🔒 Security Best Practices
 
-## Development
+### Implemented Security Measures
+✅ Environment variables stored in `.env` (excluded from version control)  
+✅ Firebase rules validate user access  
+✅ Input sanitization for database keys  
+✅ Python code execution in isolated sandbox  
+✅ HTTPS-ready (configure reverse proxy for production)  
+✅ Instructor access protected by secret key  
 
-### Running in Development Mode
+### Before Deploying to Production
+1. **Change `SECRET_KEY`** in `.env` to a strong random value
+2. **Configure Firebase Security Rules** to restrict unauthorized access
+3. **Use HTTPS** - Deploy behind NGINX/Apache with SSL
+4. **Store credentials securely** - Use AWS Secrets Manager, Azure Key Vault, etc.
+5. **Enable CORS properly** - Restrict to your domain only
+6. **Set up monitoring** - Log all submissions and errors
+7. **Rate limiting** - Prevent abuse of API endpoints
 
+---
+
+## 🐛 Troubleshooting
+
+### Issue: ModuleNotFoundError when starting server
+```
+ModuleNotFoundError: No module named 'fastapi'
+```
+**Solution:** Ensure virtual environment is activated and dependencies installed
 ```bash
+source venv/bin/activate  # macOS/Linux
+pip install -r requirements.txt
+```
+
+### Issue: Firebase authentication fails
+```
+"FIREBASE_PROJECT_ID not found" or "Invalid credentials"
+```
+**Solution:** Verify `.env` contains correct Firebase credentials
+```bash
+# Check .env file exists
+ls -la .env
+
+# Verify key format (should start with -----BEGIN PRIVATE KEY-----)
+grep FIREBASE_PRIVATE_KEY .env
+```
+
+### Issue: OpenAI API errors during quiz generation
+```
+"openai.error.AuthenticationError: Incorrect API key provided"
+```
+**Solution:** Verify OpenAI API key is correct and active
+```bash
+# Test API key
+curl https://api.openai.com/v1/models \
+  -H "Authorization: Bearer $OPENAI_API_KEY"
+```
+
+### Issue: WebSocket connection fails
+```
+WebSocket connection failed
+```
+**Solution:** Ensure firewall allows WebSocket on port 8000
+- Check if server is running: `curl http://localhost:8000`
+- Verify no port conflicts: `lsof -i :8000`
+
+### Issue: Code execution timeout
+```
+Code execution exceeded time limit
+```
+**Solution:** Check `compiler.py` for execution limits or optimize code
+
+For more troubleshooting, check application logs:
+```bash
+# With verbose logging
 uvicorn main:app --reload --log-level debug
 ```
 
-### Code Style
-- Follow PEP 8 conventions for Python code
+---
+
+## 📦 Deployment
+
+### Using Gunicorn (Production)
+```bash
+pip install gunicorn
+gunicorn main:app --workers 4 --worker-class uvicorn.workers.UvicornWorker --bind 0.0.0.0:8000
+```
+
+### Using Docker
+```dockerfile
+FROM python:3.11-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+COPY . .
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+### Reverse Proxy (NGINX)
+```nginx
+server {
+    listen 443 ssl;
+    server_name your-domain.com;
+    
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+}
+```
+
+---
+
+## 🤝 Contributing
+
+We welcome contributions! Follow these steps:
+
+1. **Fork the repository**
+   ```bash
+   git clone https://github.com/YOUR-USERNAME/autosuggestion-quiz-sigcse2026.git
+   cd autosuggestion-quiz-sigcse2026
+   ```
+
+2. **Create feature branch**
+   ```bash
+   git checkout -b feature/your-feature-name
+   ```
+
+3. **Make changes and commit**
+   ```bash
+   git add .
+   git commit -m "Add: Description of changes"
+   ```
+
+4. **Push and create Pull Request**
+   ```bash
+   git push origin feature/your-feature-name
+   ```
+
+### Coding Standards
+- Follow PEP 8 for Python code
 - Use meaningful variable names and comments
+- Write docstrings for all functions
 - Maintain consistent indentation (4 spaces)
+- Test changes before submitting PR
 
-## Troubleshooting
+---
 
-**Issue**: WebSocket connection fails  
-**Solution**: Ensure firewall allows WebSocket connections on port 8000
+## 📄 License
 
-**Issue**: Firebase authentication error  
-**Solution**: Verify all Firebase credentials in `.env` file are correct and private key is properly formatted
+This project is licensed under the **MIT License**. See [LICENSE](LICENSE) file for details.
 
-**Issue**: Code execution timeout  
-**Solution**: Check `compiler.py` for execution limits and adjust as needed
+```
+MIT License
 
-## Contributing
+Copyright (c) 2026 Rahad Arman Nabid
 
-Contributions are welcome! Please follow these guidelines:
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software...
+```
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/improvement`)
-3. Commit your changes (`git commit -am 'Add new feature'`)
-4. Push to the branch (`git push origin feature/improvement`)
-5. Open a Pull Request
+---
 
-## Research Citation
+## 🙋 Support & Contact
 
-If you use this platform in your research, please cite:
+**Have questions?** Here are your options:
+- 📤 Open an [Issue on GitHub](https://github.com/rahadarmannabid/autosuggestion-quiz-sigcse2026/issues)
+- 💬 Check [Discussions](https://github.com/rahadarmannabid/autosuggestion-quiz-sigcse2026/discussions)
+- 📧 Email: nabid.cis.temple@gmail.com
+- 🐦 GitHub: [@rahadarmannabid](https://github.com/rahadarmannabid)
 
+---
+
+## 📖 Citation
+
+If you use this platform in your research or education, please cite:
+
+**APA Format:**
+```
+Nabid, R. A. (2026). AutoSuggestion Quiz Platform: A tool for studying code 
+suggestions in education. GitHub repository. 
+https://github.com/rahadarmannabid/autosuggestion-quiz-sigcse2026
+```
+
+**BibTeX:**
 ```bibtex
-@software{autosuggestion_quiz_2026,
+@software{nabid2026autosuggestion,
   author = {Nabid, Rahad Arman},
   title = {AutoSuggestion Quiz Platform: A Tool for Studying Code Suggestions in Education},
   year = {2026},
@@ -260,19 +453,31 @@ If you use this platform in your research, please cite:
 }
 ```
 
-## License
+---
 
-MIT License © 2026 Rahad Arman Nabid
+## 🎓 Research & Educational Use
 
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+This platform is designed for:
+- **CS Education Research**: Studying the impact of AI suggestions on learning
+- **Teaching & Learning**: Providing structured coding exercises with feedback
+- **Assessment**: Evaluating coding comprehension and problem-solving skills
+- **Curriculum Development**: Creating interactive programming curricula
 
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+> **Note**: This is a research/educational tool. For production use in high-stakes assessment, additional security measures and validation are recommended.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+---
 
-## Contact
+## ✅ Roadmap
 
-**Rahad Arman Nabid**  
-GitHub: [@rahadarmannabid](https://github.com/rahadarmannabid)
+- [ ] Database migration support (PostgreSQL, MySQL)
+- [ ] Multi-language support (Java, C++, JavaScript)
+- [ ] Advanced analytics and reporting dashboard
+- [ ] Integrated plagiarism detection
+- [ ] Mobile-responsive improvements
+- [ ] Dark/Light theme toggle
+- [ ] Batch student import from CSV
+- [ ] LMS integration (Blackboard, Canvas, Moodle)
 
-For questions, issues, or collaboration opportunities, please open an issue on GitHub.
+---
+
+**Made with ❤️ for computer science education research**
