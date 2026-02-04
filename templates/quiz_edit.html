@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Edit Quiz</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/line-numbers/prism-line-numbers.min.css" rel="stylesheet">
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Fira Code', monospace;
+    }
+
+    body {
+      background-color: #0e1117;
+      color: #c9d1d9;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .navbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      background-color: #161b22;
+      padding: 15px 40px;
+      border-bottom: 1px solid #30363d;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 1000;
+    }
+
+    .navbar-brand {
+      color: #58a6ff;
+      font-size: 1rem;
+      margin: 0;
+    }
+
+    .navbar-buttons {
+      display: flex;
+      gap: 10px;
+    }
+
+    .navbar-btn {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: 'Fira Code', monospace;
+      font-size: 0.85rem;
+      transition: all 0.3s ease;
+    }
+
+    .navbar-btn.dashboard {
+      background-color: #30363d;
+      color: #c9d1d9;
+    }
+
+    .navbar-btn.dashboard:hover {
+      background-color: #484f58;
+    }
+
+    .navbar-btn.delete {
+      background-color: #da3633;
+      color: white;
+    }
+
+    .navbar-btn.delete:hover {
+      background-color: #f85149;
+    }
+
+    .navbar-btn.logout {
+      background-color: #da3633;
+      color: white;
+    }
+
+    .navbar-btn.logout:hover {
+      background-color: #f85149;
+    }
+
+    .delete-icon {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+    }
+
+    .main-wrapper {
+      display: flex;
+      gap: 20px;
+      padding: 20px 40px;
+      margin-top: 60px;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .form-container {
+      flex: 1;
+      background-color: #161b22;
+      padding: 25px;
+      border-radius: 8px;
+      box-shadow: 0 0 20px rgba(0, 0, 0, 0.4);
+      overflow-y: auto;
+    }
+
+    .code-container {
+      flex: 1;
+      background-color: #161b22;
+      padding: 25px;
+      border-radius: 8px;
+      box-shadow: 0 0 20px rgba(0, 0, 0, 0.4);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      color: #58a6ff;
+      margin-top: 0;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      color: #8b949e;
+      font-size: 0.8rem;
+      margin-bottom: 20px;
+      display: block;
+    }
+
+    .form-section {
+      margin-bottom: 15px;
+      padding: 14px;
+      background-color: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      transition: border-color 0.3s ease;
+    }
+
+    .form-section:hover {
+      border-color: #484f58;
+    }
+
+    .field-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    label {
+      font-size: 0.9rem;
+      color: #c9d1d9;
+      font-weight: 500;
+      margin: 0;
+    }
+
+    .badge {
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+
+    .badge-required {
+      background-color: #da3633;
+      color: white;
+    }
+
+    .badge-optional {
+      background-color: #6e7681;
+      color: white;
+    }
+
+    .info-icon {
+      cursor: help;
+      color: #8b949e;
+      font-size: 0.85rem;
+      position: relative;
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      text-align: center;
+      line-height: 16px;
+      border-radius: 50%;
+      border: 1px solid #8b949e;
+    }
+
+    .info-icon:hover {
+      color: #58a6ff;
+      border-color: #58a6ff;
+    }
+
+    .tooltip {
+      visibility: hidden;
+      opacity: 0;
+      position: absolute;
+      background-color: #21262d;
+      color: #c9d1d9;
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      width: 280px;
+      bottom: 125%;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+      border: 1px solid #30363d;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+      line-height: 1.5;
+    }
+
+    .tooltip::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 6px solid transparent;
+      border-top-color: #21262d;
+    }
+
+    .info-icon:hover .tooltip {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    textarea {
+      width: 100%;
+      padding: 10px;
+      font-size: 0.85rem;
+      background-color: #0d1117;
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+      border-radius: 5px;
+      resize: vertical;
+      transition: all 0.3s ease;
+      font-family: 'Fira Code', monospace;
+    }
+
+    input:focus,
+    textarea:focus {
+      border-color: #58a6ff;
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.1);
+    }
+
+    textarea {
+      min-height: 80px;
+    }
+
+    .input-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+    }
+
+    .button-group {
+      display: flex;
+      gap: 15px;
+      margin-top: 30px;
+    }
+
+    .submit-button {
+      flex: 1;
+      padding: 14px 28px;
+      font-size: 1rem;
+      background: linear-gradient(135deg, #238636 0%, #2ea043 100%);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+
+    .submit-button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(35, 134, 54, 0.4);
+    }
+
+    .submit-button:active {
+      transform: translateY(0);
+    }
+
+    .regenerate-button {
+      flex: 1;
+      padding: 14px 28px;
+      font-size: 1rem;
+      background: linear-gradient(135deg, #58a6ff 0%, #79c0ff 100%);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+
+    .regenerate-button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(88, 166, 255, 0.4);
+    }
+
+    .regenerate-button:active {
+      transform: translateY(0);
+    }
+
+    .code-title {
+      font-size: 1.3rem;
+      color: #58a6ff;
+      margin-top: 0;
+      margin-bottom: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .line-count {
+      font-size: 0.8rem;
+      color: #8b949e;
+    }
+
+    .code-content {
+      background-color: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      padding: 16px 16px 16px 0;
+      overflow: auto;
+      flex: 1;
+      font-size: 0.85rem;
+      line-height: 1.6;
+      margin: 0;
+    }
+
+    .code-content code {
+      font-family: 'Fira Code', monospace;
+      font-size: 0.85rem;
+    }
+
+    .code-content.empty {
+      padding: 16px;
+      color: #8b949e;
+    }
+
+    .code-line {
+      display: flex;
+      padding: 4px 0;
+    }
+
+    .line-number {
+      color: #8b949e;
+      margin-right: 15px;
+      min-width: 35px;
+      text-align: right;
+      user-select: none;
+    }
+
+    .line-text {
+      flex: 1;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+
+    .error {
+      background-color: rgba(218, 54, 51, 0.1);
+      border: 1px solid #da3633;
+      color: #f85149;
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 15px;
+      font-size: 0.9rem;
+    }
+
+    .quiz-info {
+      background-color: #0d1117;
+      border-left: 3px solid #58a6ff;
+      padding: 10px;
+      border-radius: 4px;
+      font-size: 0.85rem;
+      color: #8b949e;
+    }
+
+    .quiz-info p {
+      margin: 4px 0;
+    }
+
+    @media (max-width: 1400px) {
+      .main-wrapper {
+        flex-direction: column;
+      }
+
+      .form-container,
+      .code-container {
+        flex: 1;
+        max-height: 600px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .input-group {
+        grid-template-columns: 1fr;
+      }
+
+      .button-group {
+        flex-direction: column;
+      }
+
+      .main-wrapper {
+        padding: 15px 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="navbar">
+    <h1 class="navbar-brand">✏️ Edit Quiz</h1>
+    <div class="navbar-buttons">
+      <button class="navbar-btn delete" onclick="deleteQuiz('{{ quiz_id }}')">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="delete-icon">
+          <path d="M3 6h18v2H3V6zm3 2v12c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V8h3V6h-4V4c0-1.1-.9-2-2-2h-4c-1.1 0-2 .9-2 2v2H6v2zm2 2v8h2v-8H8zm4 0v8h2v-8h-2zm4 0v8h2v-8h-2z"/>
+        </svg>
+      </button>
+      <button class="navbar-btn dashboard" onclick="window.location.href='/instructor/dashboard'">
+        📊 My Dashboard
+      </button>
+      <button class="navbar-btn logout" onclick="window.location.href='/auth/logout'">
+        Logout
+      </button>
+    </div>
+  </div>
+
+  <div class="main-wrapper">
+    <!-- LEFT: Form Section -->
+    <div class="form-container">
+      {% if error %}
+        <div class="error">❌ {{ error }}</div>
+      {% else %}
+        <h1>Edit Coding Quiz</h1>
+        <span class="subtitle">Update your programming challenge</span>
+
+        <form id="testForm" method="POST" action="#">
+
+          <!-- Quiz Title -->
+          <div class="form-section">
+            <div class="field-header">
+              <label for="testName">Quiz Title</label>
+              <span class="badge badge-required">REQUIRED</span>
+              <span class="info-icon">i
+                <span class="tooltip">Give your quiz a clear, descriptive name (e.g., "Two Sum Problem", "Binary Search Challenge")</span>
+              </span>
+            </div>
+            <input type="text" id="testName" name="testName" value="{{ quiz_name }}" placeholder="e.g., Array Manipulation Challenge" required>
+          </div>
+
+          <!-- Quiz Settings -->
+          <div class="form-section">
+            <div class="field-header">
+              <label>Quiz Settings</label>
+              <span class="info-icon">i
+                <span class="tooltip">Configure attempts and time limits. Leave participants empty for public access</span>
+              </span>
+            </div>
+            
+            <div class="input-group">
+              <div>
+                <div class="field-header" style="margin-bottom: 8px;">
+                  <label for="max_attempt" style="font-size: 0.85rem;">Max Attempts</label>
+                  <span class="info-icon" style="font-size: 0.75rem;">i
+                    <span class="tooltip">Number of times each student can submit code per line. Default: 1</span>
+                  </span>
+                </div>
+                <input type="number" id="max_attempt" name="max_attempt" value="{{ max_attempts }}" min="1" placeholder="1">
+              </div>
+
+              <div>
+                <div class="field-header" style="margin-bottom: 8px;">
+                  <label for="time" style="font-size: 0.85rem;">Time Limit (min)</label>
+                  <span class="info-icon" style="font-size: 0.75rem;">i
+                    <span class="tooltip">Quiz duration in minutes. Set to 0 for unlimited time. Example: 60 for 1 hour</span>
+                  </span>
+                </div>
+                <input type="number" id="time" name="time" value="{{ time_limit }}" min="0" placeholder="0 = Unlimited">
+              </div>
+            </div>
+          </div>
+
+          <!-- Problem Description -->
+          <div class="form-section">
+            <div class="field-header">
+              <label for="problemStatement">Problem Description</label>
+              <span class="badge badge-required">REQUIRED</span>
+              <span class="info-icon">i
+                <span class="tooltip">Describe the coding problem clearly. Include what the function should do, input/output format, and any examples</span>
+              </span>
+            </div>
+            <textarea id="problemStatement" name="problemStatement" placeholder="Write a function that... &#10;&#10;Example: Given an array [1, 2, 3]... &#10;Expected output: ..." rows="5" required>{{ quiz_data.problem_statement }}</textarea>
+          </div>
+
+          <!-- Test Cases -->
+          <div class="form-section">
+            <div class="field-header">
+              <label for="testCases">Test Cases</label>
+              <span class="badge badge-optional">OPTIONAL</span>
+              <span class="info-icon">i
+                <span class="tooltip">Define test cases to validate student solutions. Format: Input → Output. Example: "Input: [2,7,11,15], target=9 | Output: [0,1]"</span>
+              </span>
+            </div>
+            <textarea id="testCases" name="testCases" placeholder="Input: [2,7,11,15], target=9&#10;Output: [0,1]&#10;&#10;Input: [3,2,4], target=6&#10;Output: [1,2]" rows="4">{{ quiz_data.test_cases }}</textarea>
+          </div>
+
+          <!-- Constraints -->
+          <div class="form-section">
+            <div class="field-header">
+              <label for="constraints">Constraints</label>
+              <span class="badge badge-optional">OPTIONAL</span>
+              <span class="info-icon">i
+                <span class="tooltip">Specify input constraints, limits, or edge cases (e.g., array length, value ranges, time complexity requirements)</span>
+              </span>
+            </div>
+            <textarea id="constraints" name="constraints" placeholder="1 ≤ nums.length ≤ 10⁴&#10;-10⁹ ≤ nums[i] ≤ 10⁹&#10;Time complexity: O(n)" rows="3">{{ quiz_data.constraints }}</textarea>
+          </div>
+
+          <!-- Participants -->
+          <div class="form-section">
+            <div class="field-header">
+              <label for="participants_email">Participant Emails</label>
+              <span class="badge badge-optional">OPTIONAL</span>
+              <span class="info-icon">i
+                <span class="tooltip">Comma-separated email list to restrict access. Leave empty to make quiz publicly accessible to anyone with the link</span>
+              </span>
+            </div>
+            <input type="text" id="participants_email" name="participants_email" value="{% if quiz_data.participants_id %}{{ quiz_data.participants_id|join(', ') }}{% endif %}" placeholder="student1@temple.edu, student2@temple.edu (or leave empty for public)">
+          </div>
+
+          <!-- Quiz Information -->
+          <div class="form-section">
+            <div class="quiz-info">
+              <p><strong>Quiz ID:</strong> {{ quiz_id }}</p>
+              <p><strong>Created:</strong> {{ created_date[:10] if created_date else "N/A" }}</p>
+              <p><strong>Enrolled Students:</strong> {{ total_participants }}</p>
+            </div>
+          </div>
+
+          <div class="button-group">
+            <button type="button" class="regenerate-button" onclick="regenerateCode()">🔄 Regenerate Code</button>
+            <button type="button" class="submit-button" onclick="saveQuiz()">💾 Save Changes</button>
+          </div>
+        </form>
+      {% endif %}
+    </div>
+
+    <!-- RIGHT: Code Preview -->
+    <div class="code-container">
+      <div class="code-title">
+        <span>💻 Generated Code</span>
+        <span class="line-count">{{ num_questions }} lines</span>
+      </div>
+      {% if code_description %}
+        <pre class="code-content line-numbers"><code class="language-python">{{ code_description | e }}</code></pre>
+      {% else %}
+        <div class="code-content empty">No code generated yet</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/line-numbers/prism-line-numbers.min.js"></script>
+  <script>
+    function deleteQuiz(quizId) {
+      if (confirm('Are you sure you want to delete this quiz? This action cannot be undone.')) {
+        fetch(`/instructor/delete-quiz/${quizId}`, {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json'
+          }
+        })
+        .then(response => response.json())
+        .then(data => {
+          if (data.success) {
+            alert('Quiz deleted successfully');
+            window.location.href = '/instructor/dashboard';
+          } else {
+            alert('Error: ' + data.error);
+          }
+        })
+        .catch(error => {
+          console.error('Error:', error);
+          alert('An error occurred while deleting the quiz');
+        });
+      }
+    }
+
+    function saveQuiz() {
+      const testName = document.getElementById('testName').value;
+      const time = document.getElementById('time').value;
+      const max_attempt = document.getElementById('max_attempt').value;
+      const problemStatement = document.getElementById('problemStatement').value;
+      const testCases = document.getElementById('testCases').value;
+      const constraints = document.getElementById('constraints').value;
+      const participants_email = document.getElementById('participants_email').value;
+
+      if (!testName.trim()) {
+        alert('Please enter a quiz name');
+        return;
+      }
+
+      if (!problemStatement.trim()) {
+        alert('Please enter a problem description');
+        return;
+      }
+
+      const btn = event.target;
+      btn.disabled = true;
+      const originalText = btn.textContent;
+      btn.textContent = '⏳ Saving...';
+
+      const participantsList = participants_email 
+        ? participants_email.split(',').map(e => e.trim()).filter(e => e)
+        : [];
+
+      fetch(`/update_quiz/{{ quiz_id }}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          testName: testName,
+          time: time || 0,
+          max_attempt: max_attempt || 1,
+          problem_statement: problemStatement,
+          test_cases: testCases,
+          constraints: constraints,
+          participants_id: participantsList,
+          code_description: problemStatement
+        })
+      })
+      .then(response => response.json())
+      .then(data => {
+        btn.disabled = false;
+        btn.textContent = originalText;
+        if (data.success) {
+          alert('✅ Quiz saved successfully!');
+          location.reload();
+        } else {
+          alert('❌ Error: ' + data.error);
+        }
+      })
+      .catch(error => {
+        btn.disabled = false;
+        btn.textContent = originalText;
+        console.error('Error:', error);
+        alert('❌ An error occurred while saving');
+      });
+    }
+
+    function regenerateCode() {
+      const problemStatement = document.getElementById('problemStatement').value;
+      
+      if (!problemStatement.trim()) {
+        alert('Please enter a problem description first');
+        return;
+      }
+
+      const btn = event.target;
+      btn.disabled = true;
+      const originalText = btn.textContent;
+      btn.textContent = '⏳ Regenerating...';
+
+      fetch(`/regenerate_code`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          code_description: problemStatement
+        })
+      })
+      .then(response => response.json())
+      .then(data => {
+        btn.disabled = false;
+        btn.textContent = originalText;
+        if (data.success) {
+          alert('✅ Code regenerated successfully!');
+          location.reload();
+        } else {
+          alert('❌ Error: ' + (data.error || 'Failed to regenerate code'));
+        }
+      })
+      .catch(error => {
+        btn.disabled = false;
+        btn.textContent = originalText;
+        console.error('Error:', error);
+        alert('❌ An error occurred');
+      });
+    }
+  </script>
+</body>
+</html>

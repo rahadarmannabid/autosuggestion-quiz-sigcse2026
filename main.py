@@ -1,5 +1,5 @@
 from fastapi import FastAPI, Request, Form, BackgroundTasks
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
@@ -318,6 +318,40 @@ async def instructor_dashboard(request: Request):
         for quiz_id in quiz_ids.keys():
             test_data = db.reference(f'assignments/{quiz_id}').get()
             if test_data:
+                # Count actual students who attempted the quiz
+                scores_ref = db.reference(f'scores/{quiz_id}')
+                scores_data = scores_ref.get() or {}
+
+                registered_scores = scores_data.get("registered", {}) if isinstance(scores_data, dict) else {}
+                unregistered_scores = scores_data.get("_unregistered", {}) if isinstance(scores_data, dict) else {}
+
+                if registered_scores or unregistered_scores:
+                    attempted_ids = set(registered_scores.keys()) | set(unregistered_scores.keys())
+                    attempted_count = len(attempted_ids)
+                else:
+                    # Legacy schema: scores/{assignment_id}/{sanitized_email}
+                    attempted_count = len(scores_data.keys()) if isinstance(scores_data, dict) else 0
+
+                # Count total participants (enrolled list)
+                participants = test_data.get("participants_id")
+                if isinstance(participants, dict):
+                    participant_list = list(participants.keys())
+                elif isinstance(participants, list):
+                    participant_list = [p for p in participants if str(p).strip()]
+                elif isinstance(participants, str):
+                    participant_list = [
+                        p.strip()
+                        for p in participants.replace(";", ",").replace("\n", ",").split(",")
+                        if p.strip()
+                    ]
+                else:
+                    participant_list = []
+
+                total_participants = len(participant_list) if participant_list else attempted_count
+                
+                # Add attempted count to test data
+                test_data['attempted_count'] = attempted_count
+                test_data['total_participants'] = total_participants
                 tests.append(test_data)
         
         # Sort by created_at descending (newest first)
@@ -337,9 +371,649 @@ async def instructor_dashboard(request: Request):
             "tests": []
         })
 
+@app.get("/quiz_edit.html", response_class=HTMLResponse)
+async def quiz_edit(request: Request, assignment_id: str):
+    """Display quiz edit page with quiz details"""
+    instructor_email = request.session.get("instructor_email")
+    
+    if not instructor_email:
+        return RedirectResponse(url="/instructor/login", status_code=303)
+    
+    try:
+        # Get quiz data
+        quiz_ref = db.reference(f'assignments/{assignment_id}')
+        quiz_data = quiz_ref.get()
+        
+        if not quiz_data:
+            return templates.TemplateResponse("quiz_edit.html", {
+                "request": request,
+                "error": "Quiz not found"
+            })
+        
+        # Verify ownership
+        if quiz_data.get("created_by") != instructor_email:
+            return templates.TemplateResponse("quiz_edit.html", {
+                "request": request,
+                "error": "You don't have permission to edit this quiz"
+            })
+        
+        # Get all quiz fields
+        quiz_name = quiz_data.get("testName", "")
+        time_limit = quiz_data.get("time", 0)
+        max_attempts = quiz_data.get("max_attempt", 1)
+        problem_statement = quiz_data.get("problemStatement", "")
+        test_cases = quiz_data.get("testCases", "")
+        constraints = quiz_data.get("constraints", "")
+        participants_id = quiz_data.get("participants_id", [])
+        created_date = quiz_data.get("created_at", "")
+        
+        # Get code description - generate if missing
+        code_description = quiz_data.get("code_description", "")
+        if not code_description and problem_statement:
+            # Generate code if it doesn't exist
+            code_description = code_solution_generator(
+                problem_statement,
+                test_cases if test_cases else "No test cases provided",
+                constraints if constraints else "No constraints specified"
+            )
+            # Save it for future use
+            quiz_data["code_description"] = code_description
+            quiz_ref.set(quiz_data)
+        
+        code_lines = code_description.split('\n') if code_description else []
+        num_questions = len(code_lines)
+        
+        return templates.TemplateResponse("quiz_edit.html", {
+            "request": request,
+            "quiz_id": assignment_id,
+            "quiz_name": quiz_name,
+            "code_description": code_description,
+            "code_lines": code_lines,
+            "num_questions": num_questions,
+            "time_limit": time_limit,
+            "max_attempts": max_attempts,
+            "total_participants": len(participants_id),
+            "created_date": created_date,
+            "quiz_data": {
+                "problem_statement": problem_statement,
+                "test_cases": test_cases,
+                "constraints": constraints,
+                "participants_id": participants_id
+            }
+        })
+        
+    except Exception as e:
+        print(f"Error loading quiz edit: {e}")
+        return templates.TemplateResponse("quiz_edit.html", {
+            "request": request,
+            "error": f"Error: {str(e)}"
+        })
+
+@app.post("/regenerate_code")
+async def regenerate_code(payload: dict = Body(...)):
+    """Regenerate code from problem statement"""
+    try:
+        problem_statement = payload.get("code_description", "")
+        test_cases = payload.get("test_cases", "")
+        constraints = payload.get("constraints", "")
+        
+        if not problem_statement:
+            return {"success": False, "error": "Problem statement is required"}
+        
+        # Generate new code
+        code = code_solution_generator(
+            problem_statement,
+            test_cases if test_cases else "No test cases provided",
+            constraints if constraints else "No constraints specified"
+        )
+        
+        return {"success": True, "code": code}
+        
+    except Exception as e:
+        print(f"Error regenerating code: {e}")
+        return {"success": False, "error": str(e)}
+
+@app.post("/update_quiz/{assignment_id}")
+async def update_quiz(request: Request, assignment_id: str, payload: dict = Body(...)):
+    """Update quiz details and regenerate code"""
+    instructor_email = request.session.get("instructor_email")
+    
+    if not instructor_email:
+        return {"success": False, "error": "Not authenticated"}
+    
+    try:
+        # Get existing quiz data
+        quiz_ref = db.reference(f'assignments/{assignment_id}')
+        quiz_data = quiz_ref.get()
+        
+        if not quiz_data:
+            return {"success": False, "error": "Quiz not found"}
+        
+        # Verify ownership
+        if quiz_data.get("created_by") != instructor_email:
+            return {"success": False, "error": "You don't have permission to edit this quiz"}
+        
+        # Extract and regenerate code
+        problem_statement = payload.get("problem_statement", "")
+        test_cases = payload.get("test_cases", "")
+        constraints = payload.get("constraints", "")
+        
+        # Generate new code from problem statement
+        code = code_solution_generator(
+            problem_statement,
+            test_cases if test_cases else "No test cases provided",
+            constraints if constraints else "No constraints specified"
+        )
+        
+        # Update quiz data
+        updated_data = {
+            **quiz_data,
+            "testName": payload.get("testName", quiz_data.get("testName")),
+            "time": int(payload.get("time", 0)),
+            "max_attempt": int(payload.get("max_attempt", 1)),
+            "problemStatement": problem_statement,
+            "testCases": test_cases,
+            "constraints": constraints,
+            "participants_id": payload.get("participants_id", []),
+            "solution": code,
+            "code_description": code,
+            "updated_at": datetime.utcnow().isoformat() + 'Z'
+        }
+        
+        # Save updated data to Firebase
+        quiz_ref.set(updated_data)
+        
+        return {"success": True, "message": "Quiz updated successfully"}
+        
+    except Exception as e:
+        print(f"Error updating quiz: {e}")
+        return {"success": False, "error": str(e)}
+
+@app.get("/quiz_details.html", response_class=HTMLResponse)
+async def quiz_details(request: Request, assignment_id: str):
+    """Display quiz details with participant analytics"""
+    instructor_email = request.session.get("instructor_email")
+    
+    if not instructor_email:
+        return RedirectResponse(url="/instructor/login", status_code=303)
+    
+    try:
+        # Get quiz data
+        quiz_ref = db.reference(f'assignments/{assignment_id}')
+        quiz_data = quiz_ref.get()
+        
+        if not quiz_data:
+            return templates.TemplateResponse("quiz_details.html", {
+                "request": request,
+                "error": "Quiz not found"
+            })
+        
+        # Verify ownership
+        if quiz_data.get("created_by") != instructor_email:
+            return templates.TemplateResponse("quiz_details.html", {
+                "request": request,
+                "error": "You don't have permission to view this quiz"
+            })
+        
+        # Get participants
+        participants_list = quiz_data.get("participants_id", [])
+        total_participants = len(participants_list)
+        
+        # Fetch participant scores
+        participants = []
+        participants_seen = set()
+        completed_count = 0
+        in_progress_count = 0
+        
+        # Helper function to calculate time on task
+        def calculate_time_on_task(scores_data):
+            if not scores_data:
+                return "N/A", "N/A", "N/A"
+            
+            timestamps = sorted(scores_data.keys())
+            if not timestamps:
+                return "N/A", "N/A", "N/A"
+            
+            start_timestamp = timestamps[0]
+            end_timestamp = timestamps[-1]
+            
+            try:
+                from datetime import datetime
+                # Unsanitize timestamps: replace underscores with colons (reverse of sanitize_key)
+                start_iso = start_timestamp.replace('_', ':').replace('Z', '+00:00')
+                end_iso = end_timestamp.replace('_', ':').replace('Z', '+00:00')
+                
+                start_dt = datetime.fromisoformat(start_iso)
+                end_dt = datetime.fromisoformat(end_iso)
+                time_diff = round((end_dt - start_dt).total_seconds() / 60)  # Convert to minutes, rounded
+                time_str = f"{time_diff} min"
+                
+                # Format times for display (more readable)
+                start_display = start_dt.strftime("%I:%M:%S %p")  # 02:10:02 PM
+                end_display = end_dt.strftime("%I:%M:%S %p")      # 02:10:41 PM
+            except Exception as e:
+                time_str = "N/A"
+                start_display = start_timestamp
+                end_display = end_timestamp
+            
+            return time_str, start_display, end_display
+        
+        # First, add registered participants from participants_id list
+        for email in participants_list:
+            sanitized_email = sanitize_key(email)
+            participants_seen.add(sanitized_email)
+            
+            # Try registered group first
+            scores_ref = db.reference(f'scores/{assignment_id}/registered/{sanitized_email}')
+            scores_data = scores_ref.get()
+            
+            if not scores_data:
+                # Try unregistered group
+                scores_ref = db.reference(f'scores/{assignment_id}/_unregistered/{sanitized_email}')
+                scores_data = scores_ref.get()
+            
+            if scores_data:
+                correct_count = 0
+                wrong_count = 0
+                
+                for timestamp, answer_data in scores_data.items():
+                    if answer_data.get("Correct", False):
+                        correct_count += 1
+                    else:
+                        wrong_count += 1
+                
+                total_answers = correct_count + wrong_count
+                score_percentage = int((correct_count / total_answers * 100)) if total_answers > 0 else 0
+                
+                time_on_task, start_time, end_time = calculate_time_on_task(scores_data)
+                
+                participants.append({
+                    "email": email,
+                    "correct_count": correct_count,
+                    "wrong_count": wrong_count,
+                    "score_percentage": score_percentage,
+                    "status": "Finished",
+                    "time_on_task": time_on_task,
+                    "start_time": start_time,
+                    "end_time": end_time,
+                    "tab_switches": 0
+                })
+                completed_count += 1
+            else:
+                participants.append({
+                    "email": email,
+                    "correct_count": 0,
+                    "wrong_count": 0,
+                    "score_percentage": 0,
+                    "status": "Not Started",
+                    "time_on_task": "N/A",
+                    "start_time": "N/A",
+                    "end_time": "N/A",
+                    "tab_switches": 0
+                })
+                in_progress_count += 1
+        
+        # Also fetch unregistered students who took the quiz
+        try:
+            unregistered_ref = db.reference(f'scores/{assignment_id}/_unregistered')
+            unregistered_data = unregistered_ref.get()
+            
+            if unregistered_data:
+                for sanitized_email, scores_data in unregistered_data.items():
+                    # Skip if already added from registered list
+                    if sanitized_email in participants_seen:
+                        continue
+                    
+                    # Reconstruct email from sanitized key
+                    email = sanitized_email.replace("_", ".")
+                    
+                    correct_count = 0
+                    wrong_count = 0
+                    
+                    for timestamp, answer_data in scores_data.items():
+                        if answer_data.get("Correct", False):
+                            correct_count += 1
+                        else:
+                            wrong_count += 1
+                    
+                    total_answers = correct_count + wrong_count
+                    score_percentage = int((correct_count / total_answers * 100)) if total_answers > 0 else 0
+                    
+                    time_on_task, start_time, end_time = calculate_time_on_task(scores_data)
+                    
+                    participants.append({
+                        "email": email,
+                        "correct_count": correct_count,
+                        "wrong_count": wrong_count,
+                        "score_percentage": score_percentage,
+                        "status": "Finished",
+                        "time_on_task": time_on_task,
+                        "start_time": start_time,
+                        "end_time": end_time,
+                        "tab_switches": 0
+                    })
+                    completed_count += 1
+                    total_participants = max(total_participants, len(participants))
+        except Exception:
+            pass  # Silently handle if no unregistered students
+        
+        return templates.TemplateResponse("quiz_details.html", {
+            "request": request,
+            "quiz_name": quiz_data.get("testName", "Untitled Quiz"),
+            "assignment_id": assignment_id,
+            "participants": participants,
+            "total_participants": total_participants,
+            "completed_count": completed_count,
+            "in_progress_count": in_progress_count,
+            "time_limit": quiz_data.get("time", "N/A")
+        })
+        
+    except Exception as e:
+        print(f"Error loading quiz details: {e}")
+        return templates.TemplateResponse("quiz_details.html", {
+            "request": request,
+            "error": f"Error: {str(e)}"
+        })
+
+@app.get("/participant_details.html", response_class=HTMLResponse)
+async def participant_details(request: Request, assignment_id: str, email: str):
+    """Display detailed analytics for a specific participant"""
+    instructor_email = request.session.get("instructor_email")
+    
+    if not instructor_email:
+        return RedirectResponse(url="/instructor/login", status_code=303)
+    
+    try:
+        # Verify quiz ownership
+        quiz_ref = db.reference(f'assignments/{assignment_id}')
+        quiz_data = quiz_ref.get()
+        
+        if not quiz_data or quiz_data.get("created_by") != instructor_email:
+            return templates.TemplateResponse("participant_details.html", {
+                "request": request,
+                "error": "Unauthorized access"
+            })
+        
+        sanitized_email = sanitize_key(email)
+        
+        # Try registered group first
+        scores_ref = db.reference(f'scores/{assignment_id}/registered/{sanitized_email}')
+        scores_data = scores_ref.get()
+        
+        if not scores_data:
+            # Try unregistered group
+            scores_ref = db.reference(f'scores/{assignment_id}/_unregistered/{sanitized_email}')
+            scores_data = scores_ref.get()
+        
+        answers = []
+        correct_count = 0
+        wrong_count = 0
+        total_time_on_task = "N/A"
+        
+        if scores_data:
+            # Calculate time on task
+            timestamps = sorted(scores_data.keys())
+            total_time_on_task = "N/A"
+            if timestamps and len(timestamps) > 0:
+                try:
+                    from datetime import datetime
+                    # Unsanitize timestamps: replace underscores with colons
+                    start_ts = timestamps[0].replace('_', ':')
+                    end_ts = timestamps[-1].replace('_', ':')
+                    
+                    start_dt = datetime.fromisoformat(start_ts.replace('Z', '+00:00'))
+                    end_dt = datetime.fromisoformat(end_ts.replace('Z', '+00:00'))
+                    time_diff = round((end_dt - start_dt).total_seconds() / 60)  # Convert to minutes, rounded
+                    total_time_on_task = f"{time_diff} min"
+                except Exception as e:
+                    print(f"Total time calculation error: {e}")
+                    total_time_on_task = "N/A"
+            
+            # Process answers with time calculations
+            sorted_items = sorted(scores_data.items())
+            for idx, (timestamp, answer_data) in enumerate(sorted_items):
+                is_correct = answer_data.get("Correct", False)
+                if is_correct:
+                    correct_count += 1
+                else:
+                    wrong_count += 1
+                
+                # Calculate time spent on this line
+                time_spent = "N/A"
+                line_number = answer_data.get("Line", 0)
+                
+                # Find next answer's timestamp
+                if idx + 1 < len(sorted_items):
+                    next_timestamp, next_answer = sorted_items[idx + 1]
+                    try:
+                        from datetime import datetime
+                        # Unsanitize timestamps
+                        current_ts = timestamp.replace('_', ':')
+                        next_ts = next_timestamp.replace('_', ':')
+                        
+                        current_dt = datetime.fromisoformat(current_ts.replace('Z', '+00:00'))
+                        next_dt = datetime.fromisoformat(next_ts.replace('Z', '+00:00'))
+                        time_diff = int((next_dt - current_dt).total_seconds())  # In seconds
+                        
+                        if time_diff < 60:
+                            time_spent = f"{time_diff}s"
+                        else:
+                            time_spent = f"{int(time_diff / 60)}m {int(time_diff % 60)}s"
+                    except Exception as e:
+                        print(f"Time spent calculation error: {e}")
+                        time_spent = "N/A"
+                
+                answers.append({
+                    "line_number": line_number,
+                    "correct_code": answer_data.get("CorrectAnswer", ""),
+                    "selected_code": answer_data.get("Answer", ""),
+                    "is_correct": is_correct,
+                    "attempt": answer_data.get("Attempt", 0),
+                    "time_spent": time_spent,
+                    "timestamp": timestamp
+                })
+        
+        total_answers = correct_count + wrong_count
+        score_percentage = int((correct_count / total_answers * 100)) if total_answers > 0 else 0
+        
+        return templates.TemplateResponse("participant_details.html", {
+            "request": request,
+            "participant_email": email,
+            "status": "Finished" if answers else "Not Started",
+            "correct_count": correct_count,
+            "wrong_count": wrong_count,
+            "score_percentage": score_percentage,
+            "time_on_task": total_time_on_task,
+            "answers": answers
+        })
+        
+    except Exception as e:
+        print(f"Error loading participant details: {e}")
+        return templates.TemplateResponse("participant_details.html", {
+            "request": request,
+            "error": f"Error: {str(e)}"
+        })
+
 @app.get("/student_v1.html", response_class=HTMLResponse)
 async def read_student(request: Request):
     return templates.TemplateResponse("student_v1.html", {"request": request})
+
+@app.get("/student_results/{assignment_id}/{email}", response_class=HTMLResponse)
+async def student_results(request: Request, assignment_id: str, email: str):
+    """Display detailed performance results for a student"""
+    try:
+        from urllib.parse import unquote
+        # URL decode the email
+        email = unquote(email)
+        print(f"DEBUG: student_results called with assignment_id={assignment_id}, email={email}")
+        
+        # Get quiz data
+        quiz_ref = db.reference(f'assignments/{assignment_id}')
+        quiz_data = quiz_ref.get()
+        
+        if not quiz_data:
+            print(f"DEBUG: Quiz not found for {assignment_id}")
+            return templates.TemplateResponse("student_v1.html", {
+                "request": request,
+                "error_message": "Quiz not found"
+            })
+        
+        # Get student's score data
+        sanitized_email = sanitize_key(email)
+        print(f"DEBUG: sanitized_email={sanitized_email}")
+        
+        # Check if student is registered
+        registered_emails = quiz_data.get("participants_id", [])
+        print(f"DEBUG: registered_emails={registered_emails}")
+        is_registered = email in registered_emails
+        print(f"DEBUG: is_registered={is_registered}")
+        
+        # Try appropriate group first
+        group = "registered" if is_registered else "_unregistered"
+        print(f"DEBUG: trying group={group}, path=scores/{assignment_id}/{group}/{sanitized_email}")
+        scores_ref = db.reference(f'scores/{assignment_id}/{group}/{sanitized_email}')
+        scores_data = scores_ref.get()
+        print(f"DEBUG: scores_data from {group}={scores_data}")
+        
+        # If not found, try the other group
+        if not scores_data:
+            other_group = "_unregistered" if is_registered else "registered"
+            print(f"DEBUG: trying other group={other_group}")
+            scores_ref = db.reference(f'scores/{assignment_id}/{other_group}/{sanitized_email}')
+            scores_data = scores_ref.get()
+            print(f"DEBUG: scores_data from {other_group}={scores_data}")
+        
+        if not scores_data:
+            print(f"DEBUG: No scores found, returning empty page")
+            return templates.TemplateResponse("student_v4.html", {
+                "request": request,
+                "quiz_name": quiz_data.get("testName", "Quiz"),
+                "student_email": email,
+                "correct_count": 0,
+                "wrong_count": 0,
+                "time_on_task": "N/A",
+                "submissions": [],
+                "message": "No submission data found"
+            })
+        
+        # Calculate statistics
+        correct_count = 0
+        wrong_count = 0
+        submissions = []
+        total_time_on_task = "N/A"
+        
+        # Calculate time on task
+        timestamps = sorted(scores_data.keys())
+        print(f"DEBUG: timestamps={timestamps}")
+        if timestamps and len(timestamps) > 1:
+            try:
+                from datetime import datetime
+                # Unsanitize timestamps: replace underscores back to colons
+                start_ts = timestamps[0].replace('_', ':')
+                end_ts = timestamps[-1].replace('_', ':')
+                
+                print(f"DEBUG: start_ts={start_ts}, end_ts={end_ts}")
+                
+                start_dt = datetime.fromisoformat(start_ts.replace('Z', '+00:00'))
+                end_dt = datetime.fromisoformat(end_ts.replace('Z', '+00:00'))
+                time_diff = round((end_dt - start_dt).total_seconds() / 60)  # Convert to minutes, rounded
+                
+                # Ensure minimum 1 minute if there are multiple submissions
+                if time_diff < 1 and len(timestamps) > 1:
+                    time_diff = 1
+                    
+                total_time_on_task = f"{time_diff} min"
+                print(f"DEBUG: calculated total_time_on_task={total_time_on_task}")
+            except Exception as e:
+                print(f"Time calculation error: {e}")
+                total_time_on_task = "N/A"
+        elif len(timestamps) == 1:
+            # Single submission, estimate 1 minute
+            total_time_on_task = "1 min"
+        else:
+            total_time_on_task = "N/A"
+        
+        # Process answers with time calculations
+        sorted_items = sorted(scores_data.items())
+        for idx, (timestamp, answer_data) in enumerate(sorted_items):
+            if isinstance(answer_data, dict):
+                is_correct = answer_data.get("Correct", False)
+                if is_correct:
+                    correct_count += 1
+                else:
+                    wrong_count += 1
+                
+                # Calculate time spent on this line
+                time_spent = "N/A"
+                
+                # Find next answer's timestamp
+                if idx + 1 < len(sorted_items):
+                    next_timestamp, next_answer = sorted_items[idx + 1]
+                    try:
+                        from datetime import datetime
+                        # Unsanitize timestamps
+                        current_ts = timestamp.replace('_', ':')
+                        next_ts = next_timestamp.replace('_', ':')
+                        
+                        current_dt = datetime.fromisoformat(current_ts.replace('Z', '+00:00'))
+                        next_dt = datetime.fromisoformat(next_ts.replace('Z', '+00:00'))
+                        time_diff = int((next_dt - current_dt).total_seconds())  # In seconds
+                        
+                        if time_diff < 60:
+                            time_spent = f"{time_diff}s"
+                        else:
+                            time_spent = f"{int(time_diff / 60)}m {int(time_diff % 60)}s"
+                    except Exception as e:
+                        print(f"Time spent calculation error: {e}")
+                        time_spent = "N/A"
+                else:
+                    # For the last submission, estimate 2s if no time data available
+                    time_spent = "2s"
+                
+                submissions.append({
+                    "line": answer_data.get("Line", "N/A"),
+                    "answer": answer_data.get("Answer", "N/A"),
+                    "correct_answer": answer_data.get("CorrectAnswer", "N/A"),
+                    "is_correct": is_correct,
+                    "attempt": answer_data.get("Attempt", 1),
+                    "time_spent": time_spent
+                })
+        
+        # Sort submissions by line number
+        submissions.sort(key=lambda x: int(x["line"]) if str(x["line"]).isdigit() else 0)
+        
+        print(f"DEBUG: Final data - correct_count={correct_count}, wrong_count={wrong_count}, time_on_task={total_time_on_task}, submissions count={len(submissions)}")
+        print(f"DEBUG: submissions={submissions}")
+        
+        return templates.TemplateResponse("student_v4.html", {
+            "request": request,
+            "quiz_name": quiz_data.get("testName", "Quiz"),
+            "student_email": email,
+            "correct_count": correct_count,
+            "wrong_count": wrong_count,
+            "time_on_task": total_time_on_task,
+            "submissions": submissions
+        })
+        
+    except Exception as e:
+        print(f"Error loading student results: {e}")
+        import traceback
+        traceback.print_exc()
+        return templates.TemplateResponse("student_v4.html", {
+            "request": request,
+            "quiz_name": "Quiz",
+            "student_email": email,
+            "correct_count": 0,
+            "wrong_count": 0,
+            "time_on_task": "N/A",
+            "submissions": [],
+            "message": f"Error loading results: {str(e)}"
+        })
+
+@app.get("/student_v4.html", response_class=HTMLResponse)
+async def read_student_v4(request: Request):
+    # This route shouldn't be accessed directly; redirect to home
+    return RedirectResponse(url="/student_v1.html", status_code=303)
 
 @app.post("/login_student", response_class=HTMLResponse)
 async def login_student(request: Request, email: str = Form(...), assignment_id: str = Form(...)):
@@ -611,6 +1285,300 @@ async def websocket_code_step(websocket: WebSocket, assignment_id: str):
 def sanitize_key(key: str) -> str:
     return re.sub(r'[.#$\[\]/:]', '_', key)
 
+@app.get("/download_quiz_all_participants_csv")
+async def download_quiz_all_participants_csv(assignment_id: str):
+    """Download all participants' quiz results as CSV"""
+    try:
+        # Get quiz data
+        quiz_ref = db.reference(f'assignments/{assignment_id}')
+        quiz_data = quiz_ref.get()
+        
+        if not quiz_data:
+            return {"success": False, "error": "Quiz not found"}
+        
+        # Collect all participant emails from both groups
+        all_participants = set()
+        
+        # Get registered participants
+        registered_emails = quiz_data.get("participants_id", [])
+        if isinstance(registered_emails, dict):
+            registered_emails = list(registered_emails.keys())
+        elif isinstance(registered_emails, str):
+            registered_emails = [registered_emails]
+        
+        for email in registered_emails:
+            all_participants.add(email)
+        
+        # Get emails from actual submissions
+        registered_ref = db.reference(f'scores/{assignment_id}/registered')
+        registered_data = registered_ref.get()
+        if registered_data and isinstance(registered_data, dict):
+            for sanitized_email in registered_data.keys():
+                # Unsanitize email (underscores to dots)
+                email = sanitized_email.replace('_', '.')
+                all_participants.add(email)
+        
+        unregistered_ref = db.reference(f'scores/{assignment_id}/_unregistered')
+        unregistered_data = unregistered_ref.get()
+        if unregistered_data and isinstance(unregistered_data, dict):
+            for sanitized_email in unregistered_data.keys():
+                # Unsanitize email
+                email = sanitized_email.replace('_', '.')
+                all_participants.add(email)
+        
+        # Build CSV content
+        import csv
+        import io
+        from datetime import datetime
+        
+        output = io.StringIO()
+        writer = csv.writer(output)
+        
+        # Write header
+        writer.writerow(['Email', 'Line', 'Correct Answer', 'Student Answer', 'Result', 'Time Spent', 'Attempt'])
+        
+        # Process each participant
+        for email in sorted(all_participants):
+            sanitized_email = sanitize_key(email)
+            
+            # Check if student is registered
+            is_registered = email in registered_emails
+            group = "registered" if is_registered else "_unregistered"
+            
+            # Try appropriate group first
+            scores_ref = db.reference(f'scores/{assignment_id}/{group}/{sanitized_email}')
+            scores_data = scores_ref.get()
+            
+            # If not found, try the other group
+            if not scores_data:
+                other_group = "_unregistered" if is_registered else "registered"
+                scores_ref = db.reference(f'scores/{assignment_id}/{other_group}/{sanitized_email}')
+                scores_data = scores_ref.get()
+            
+            if scores_data and isinstance(scores_data, dict):
+                sorted_items = sorted(scores_data.items())
+                
+                for idx, (timestamp, answer_data) in enumerate(sorted_items):
+                    if isinstance(answer_data, dict):
+                        is_correct = answer_data.get("Correct", False)
+                        
+                        # Calculate time spent
+                        time_spent = "N/A"
+                        if idx + 1 < len(sorted_items):
+                            next_timestamp, next_answer = sorted_items[idx + 1]
+                            try:
+                                current_ts = timestamp.replace('_', ':')
+                                next_ts = next_timestamp.replace('_', ':')
+                                
+                                current_dt = datetime.fromisoformat(current_ts.replace('Z', '+00:00'))
+                                next_dt = datetime.fromisoformat(next_ts.replace('Z', '+00:00'))
+                                time_diff = int((next_dt - current_dt).total_seconds())
+                                
+                                if time_diff < 60:
+                                    time_spent = f"{time_diff}s"
+                                else:
+                                    time_spent = f"{int(time_diff / 60)}m {int(time_diff % 60)}s"
+                            except:
+                                time_spent = "N/A"
+                        
+                        line_num = answer_data.get("Line", "N/A")
+                        correct_answer = answer_data.get("CorrectAnswer", "")
+                        student_answer = answer_data.get("Answer", "")
+                        result = "Correct" if is_correct else "Incorrect"
+                        attempt = answer_data.get("Attempt", 1)
+                        
+                        writer.writerow([email, line_num, correct_answer, student_answer, result, time_spent, attempt])
+        
+        # Return as file response
+        from fastapi.responses import StreamingResponse
+        
+        content = output.getvalue()
+        return StreamingResponse(
+            iter([content]),
+            media_type="text/csv",
+            headers={"Content-Disposition": f"attachment; filename=all_participants_{assignment_id}.csv"}
+        )
+        
+    except Exception as e:
+        print(f"Error generating CSV: {e}")
+        return {"success": False, "error": str(e)}
+
+@app.get("/download_participant_csv")
+async def download_participant_csv(assignment_id: str, email: str):
+    """Download participant quiz results as CSV"""
+    try:
+        # Get quiz data
+        quiz_ref = db.reference(f'assignments/{assignment_id}')
+        quiz_data = quiz_ref.get()
+        
+        if not quiz_data:
+            return {"success": False, "error": "Quiz not found"}
+        
+        # Get student's score data
+        sanitized_email = sanitize_key(email)
+        
+        # Check if student is registered
+        registered_emails = quiz_data.get("participants_id", [])
+        is_registered = email in registered_emails
+        
+        # Try appropriate group first
+        group = "registered" if is_registered else "_unregistered"
+        scores_ref = db.reference(f'scores/{assignment_id}/{group}/{sanitized_email}')
+        scores_data = scores_ref.get()
+        
+        # If not found, try the other group
+        if not scores_data:
+            other_group = "_unregistered" if is_registered else "registered"
+            scores_ref = db.reference(f'scores/{assignment_id}/{other_group}/{sanitized_email}')
+            scores_data = scores_ref.get()
+        
+        if not scores_data:
+            return {"success": False, "error": "No submission data found"}
+        
+        # Build CSV content
+        import csv
+        import io
+        
+        output = io.StringIO()
+        writer = csv.writer(output)
+        
+        # Write header
+        writer.writerow(['Line', 'Correct Answer', 'Student Answer', 'Result', 'Time Spent', 'Attempt'])
+        
+        # Process answers
+        correct_count = 0
+        wrong_count = 0
+        sorted_items = sorted(scores_data.items())
+        
+        for idx, (timestamp, answer_data) in enumerate(sorted_items):
+            if isinstance(answer_data, dict):
+                is_correct = answer_data.get("Correct", False)
+                if is_correct:
+                    correct_count += 1
+                else:
+                    wrong_count += 1
+                
+                # Calculate time spent
+                time_spent = "N/A"
+                if idx + 1 < len(sorted_items):
+                    next_timestamp, next_answer = sorted_items[idx + 1]
+                    try:
+                        from datetime import datetime
+                        current_ts = timestamp.replace('_', ':')
+                        next_ts = next_timestamp.replace('_', ':')
+                        
+                        current_dt = datetime.fromisoformat(current_ts.replace('Z', '+00:00'))
+                        next_dt = datetime.fromisoformat(next_ts.replace('Z', '+00:00'))
+                        time_diff = int((next_dt - current_dt).total_seconds())
+                        
+                        if time_diff < 60:
+                            time_spent = f"{time_diff}s"
+                        else:
+                            time_spent = f"{int(time_diff / 60)}m {int(time_diff % 60)}s"
+                    except Exception as e:
+                        time_spent = "N/A"
+                
+                line_num = answer_data.get("Line", "N/A")
+                correct_answer = answer_data.get("CorrectAnswer", "")
+                student_answer = answer_data.get("Answer", "")
+                result = "Correct" if is_correct else "Incorrect"
+                attempt = answer_data.get("Attempt", 1)
+                
+                writer.writerow([line_num, correct_answer, student_answer, result, time_spent, attempt])
+        
+        # Add summary section
+        writer.writerow([])  # Empty row
+        writer.writerow(['Summary'])
+        writer.writerow(['Correct Answers', correct_count])
+        writer.writerow(['Wrong Answers', wrong_count])
+        writer.writerow(['Total Answers', correct_count + wrong_count])
+        
+        # Calculate total time
+        timestamps = sorted(scores_data.keys())
+        total_time = "N/A"
+        if timestamps and len(timestamps) > 0:
+            try:
+                from datetime import datetime
+                start_ts = timestamps[0].replace('_', ':')
+                end_ts = timestamps[-1].replace('_', ':')
+                
+                start_dt = datetime.fromisoformat(start_ts.replace('Z', '+00:00'))
+                end_dt = datetime.fromisoformat(end_ts.replace('Z', '+00:00'))
+                time_diff = round((end_dt - start_dt).total_seconds() / 60)
+                total_time = f"{time_diff} min"
+            except:
+                total_time = "N/A"
+        
+        writer.writerow(['Total Time on Task', total_time])
+        
+        # Return as file response
+        from fastapi.responses import StreamingResponse
+        
+        content = output.getvalue()
+        return StreamingResponse(
+            iter([content]),
+            media_type="text/csv",
+            headers={"Content-Disposition": f"attachment; filename={email}_quiz_results.csv"}
+        )
+        
+    except Exception as e:
+        print(f"Error generating CSV: {e}")
+        return {"success": False, "error": str(e)}
+
+@app.get("/get_code_snapshot")
+async def get_code_snapshot(assignment_id: str, email: str, timestamp: str):
+    """Get the student's code snapshot at a specific submission time"""
+    try:
+        # Get quiz data
+        quiz_ref = db.reference(f'assignments/{assignment_id}')
+        quiz_data = quiz_ref.get()
+        
+        if not quiz_data:
+            return {"success": False, "error": "Quiz not found"}
+        
+        # Get student's score data
+        sanitized_email = sanitize_key(email)
+        
+        # Check if student is registered
+        registered_emails = quiz_data.get("participants_id", [])
+        is_registered = email in registered_emails
+        
+        # Try appropriate group first
+        group = "registered" if is_registered else "_unregistered"
+        scores_ref = db.reference(f'scores/{assignment_id}/{group}/{sanitized_email}')
+        scores_data = scores_ref.get()
+        
+        # If not found, try the other group
+        if not scores_data:
+            other_group = "_unregistered" if is_registered else "registered"
+            scores_ref = db.reference(f'scores/{assignment_id}/{other_group}/{sanitized_email}')
+            scores_data = scores_ref.get()
+        
+        if not scores_data:
+            return {"success": False, "error": "No submission data found"}
+        
+        # Build code up to and including this timestamp
+        code_lines = []
+        sorted_items = sorted(scores_data.items())
+        
+        for ts, answer_data in sorted_items:
+            if ts == timestamp:
+                # This is our target submission
+                code_lines.append(answer_data.get("Answer", ""))
+                break
+            else:
+                # Add previous lines
+                code_lines.append(answer_data.get("Answer", ""))
+        
+        # Join all lines with newlines
+        code_snapshot = "\n".join(code_lines)
+        
+        return {"success": True, "code": code_snapshot}
+        
+    except Exception as e:
+        print(f"Error getting code snapshot: {e}")
+        return {"success": False, "error": str(e)}
+
 @app.post("/log_answer")
 async def log_answer(payload: dict = Body(...)):
     try:
@@ -618,23 +1586,34 @@ async def log_answer(payload: dict = Body(...)):
         raw_user_id = payload.get("UserID", "anonymous")
         raw_timestamp = payload.get("Timestamp") or datetime.utcnow().isoformat() + 'Z'
 
+        print(f"DEBUG log_answer: quiz_id={quiz_id}, raw_user_id={raw_user_id}, raw_timestamp={raw_timestamp}")
+
         # Sanitize
         user_id = sanitize_key(raw_user_id)
         timestamp = sanitize_key(raw_timestamp)
+
+        print(f"DEBUG log_answer: sanitized user_id={user_id}, timestamp={timestamp}")
 
         # Check registration
         assignment_data = db.reference(f"assignments/{quiz_id}").get()
         registered_emails = assignment_data.get("participants_id", []) if assignment_data else []
         is_registered = raw_user_id in registered_emails
 
+        print(f"DEBUG log_answer: registered_emails={registered_emails}, is_registered={is_registered}")
+
         # Log path
         group = "registered" if is_registered else "_unregistered"
         log_path = f"scores/{quiz_id}/{group}/{user_id}/{timestamp}"
+        print(f"DEBUG log_answer: storing at path={log_path}")
+        print(f"DEBUG log_answer: payload={payload}")
+        
         db.reference(log_path).set(payload)
 
         return {"status": "success"}
     except Exception as e:
         print("Logging error:", e)
+        import traceback
+        traceback.print_exc()
         return {"status": "error", "message": str(e)}
     
 
@@ -764,7 +1743,10 @@ async def student_submit(request: Request,
         })
         
         # Compare code (basic comparison - check if solution matches or contains key parts)
-        is_correct = code.strip() == correct_solution.strip()
+        # Extract clean code from markdown if needed
+        correct_clean = extract_python_code(correct_solution)
+        code_clean = code.strip()
+        is_correct = code_clean.strip() == correct_clean.strip()
         
         # Count lines
         submitted_lines = len([line for line in code.split('\n') if line.strip()])

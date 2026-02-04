@@ -269,7 +269,6 @@
       font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
       font-size: 14px;
       line-height: 19px;
-      color: #cccccc;
       white-space: pre;
       cursor: pointer;
       padding: 10px 14px;
@@ -280,6 +279,22 @@
       display: flex;
       align-items: center;
       gap: 10px;
+    }
+
+    .suggestion-line code {
+      font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+      font-size: 14px;
+      line-height: 19px;
+      background: transparent !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      flex: 1;
+      white-space: pre !important;
+      display: block;
+    }
+
+    .suggestion-line .token {
+      background: transparent !important;
     }
 
     .suggestion-line::after {
@@ -557,10 +572,7 @@
         <div class="terminal-title">Terminal</div>
         <div style="display: flex; gap: 8px;">
           <button class="run-button" onclick="runCode()">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-              <path d="M3.75 2a.75.75 0 000 1.5h8.5a.75.75 0 000-1.5h-8.5zm0 5a.75.75 0 000 1.5h8.5a.75.75 0 000-1.5h-8.5zm0 5a.75.75 0 000 1.5h8.5a.75.75 0 000-1.5h-8.5z"/>
-            </svg>
-            Run Code
+            ▶ Run Code
           </button>
           <button class="submit-button" onclick="submitQuiz()">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
@@ -600,6 +612,8 @@
     let totalLines = 0;
     let quizCompleted = false;
     let lineStartTime = performance.now();
+    let popupStartTime = performance.now();
+    let attemptStartTime = performance.now();
 
     let totalAttempts = 0;
     let correctCount = 0;
@@ -670,15 +684,24 @@
       const topPosition = 15 + (lineCount * 19); // 15px top padding + line height
       container.style.top = `${topPosition}px`;
 
-      // Show hint bar
-      hintBar.classList.add('show');
-      hintText.textContent = `${data.choices.length} suggestions available • Click to accept • Esc to dismiss`;
+      // Hide hint bar
+      hintBar.classList.remove('show');
+      hintText.textContent = "";
 
       // Create inline suggestions
       data.choices.forEach((opt, index) => {
         const suggestionLine = document.createElement("div");
         suggestionLine.className = "suggestion-line";
-        suggestionLine.textContent = opt;
+        
+        // Create code element with syntax highlighting
+        const codeElement = document.createElement("code");
+        codeElement.className = "language-python";
+        codeElement.textContent = opt;
+        
+        // Apply Prism highlighting
+        Prism.highlightElement(codeElement);
+        
+        suggestionLine.appendChild(codeElement);
         suggestionLine.setAttribute('data-index', `${index + 1}/${data.choices.length}`);
         suggestionLine.onclick = () => submitAnswer(opt);
         suggestionLine.title = "Click to accept this suggestion";
@@ -686,6 +709,8 @@
       });
 
       lineStartTime = performance.now();
+      popupStartTime = performance.now();
+      attemptStartTime = performance.now();
     }
 
     function submitAnswer(selected) {
@@ -695,9 +720,11 @@
 
       const isCorrect = selected.trim() === currentCorrectAnswer.trim();
       const timeTaken = ((performance.now() - lineStartTime) / 1000).toFixed(2);
+      const timeToSelect = ((performance.now() - attemptStartTime) / 1000).toFixed(2);
+      const timeFromPopup = ((performance.now() - popupStartTime) / 1000).toFixed(2);
 
       const distractors = Array.from(document.querySelectorAll(".suggestion-line"))
-                               .map(btn => btn.textContent);
+                               .map(btn => btn.querySelector('code').textContent);
 
       const payload = {
         Line: currentLineNumber,
@@ -709,7 +736,9 @@
         Correct: isCorrect,
         CorrectAnswer: currentCorrectAnswer,
         Timestamp: new Date().toISOString(),
-        Time: `${timeTaken}s`
+        Time: `${timeTaken}s`,
+        TimeToSelect: `${timeToSelect}s`,
+        TimeFromPopup: `${timeFromPopup}s`
       };
 
       fetch("/log_answer", {
@@ -730,6 +759,7 @@
         finalizeLine(currentCorrectAnswer);
       } else {
         showToast(`❌ Incorrect. ${maxAttemptsPerLine - currentAttemptCount} attempts left`);
+        attemptStartTime = performance.now();
       }
     }
 
@@ -762,17 +792,10 @@
       if (quizCompleted && editorLines.length === totalLines) {
         const totalTime = ((performance.now() - quizStartTime) / 1000).toFixed(1);
 
-        const statsMessage = `
-🎉 Quiz Completed!
-----------------------------
-✅ Correct Answers: ${correctCount}
-❌ Incorrect Answers: ${incorrectCount}
-🔁 Total Attempts: ${totalAttempts}
-⏱️ Time Taken: ${totalTime} seconds
-`;
+        // Show toast notification
+        showToast("🎉 Quiz Completed! Submitting your answers...");
 
-        alert(statsMessage);
-
+        // Auto-submit the quiz
         fetch("/mark_completed", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -780,10 +803,11 @@
             assignment_id: assignmentId,
             email: user_id
           })
-        }).finally(() => {
+        }).then(() => {
+          // Redirect to detailed results page
           setTimeout(() => {
-            window.location.href = "/student_v4.html";
-          }, 1000);
+            window.location.href = `/student_results/${assignmentId}/${encodeURIComponent(user_id)}`;
+          }, 1500);
         });
       }
     }
@@ -878,7 +902,7 @@
       .finally(() => {
         // Re-enable button
         runButton.disabled = false;
-        runButton.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M3.75 2a.75.75 0 000 1.5h8.5a.75.75 0 000-1.5h-8.5zm0 5a.75.75 0 000 1.5h8.5a.75.75 0 000-1.5h-8.5zm0 5a.75.75 0 000 1.5h8.5a.75.75 0 000-1.5h-8.5z"/></svg> Run Code';
+        runButton.innerHTML = '▶ Run Code';
       });
     }
 
@@ -888,27 +912,24 @@
         return;
       }
 
-      // Send submission to backend
-      fetch('/student_submit', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: new URLSearchParams({
+      // Show submission toast
+      showToast("📤 Submitting your answers...");
+
+      // Mark quiz as completed (even if partial)
+      fetch("/mark_completed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           assignment_id: assignmentId,
-          email: user_id,
-          code: editorLines.join('\n')
+          email: user_id
         })
-      })
-      .then(response => response.text())
-      .then(html => {
-        // Replace the entire page with results
-        document.open();
-        document.write(html);
-        document.close();
-      })
-      .catch(error => {
-        showToast('❌ Error submitting quiz: ' + error.message);
+      }).then(() => {
+        // Redirect to detailed results page
+        setTimeout(() => {
+          window.location.href = `/student_results/${assignmentId}/${encodeURIComponent(user_id)}`;
+        }, 1500);
+      }).catch(error => {
+        showToast("❌ Submission failed: " + error);
       });
     }
   </script>

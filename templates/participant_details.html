@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Participant Details</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #111827;
+      --panel-2: #0f172a;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --primary: #3b82f6;
+      --primary-strong: #2563eb;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(1200px 600px at 10% -10%, #111827 0%, transparent 60%),
+                  radial-gradient(900px 500px at 110% 0%, #0b1220 0%, transparent 55%),
+                  var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+    }
+
+    .navbar {
+      background-color: rgba(17, 24, 39, 0.9);
+      backdrop-filter: blur(8px);
+      padding: 20px 40px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .navbar h1 {
+      margin: 0;
+      color: var(--text);
+      font-size: 1.4rem;
+      font-weight: 600;
+    }
+
+    .nav-buttons {
+      display: flex;
+      gap: 15px;
+    }
+
+    .nav-btn {
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+
+    .nav-btn.back {
+      background-color: var(--primary);
+      color: white;
+    }
+
+    .nav-btn.back:hover {
+      background-color: var(--primary-strong);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow);
+    }
+
+    .nav-btn.logout {
+      background-color: var(--danger);
+      color: white;
+    }
+
+    .nav-btn.logout:hover {
+      background-color: #dc2626;
+      transform: translateY(-1px);
+      box-shadow: var(--shadow);
+    }
+
+    .container {
+      padding: 40px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    .participant-snapshot {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(16, 185, 129, 0.1) 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 30px;
+      margin-bottom: 40px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+    }
+
+    .snapshot-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      margin-bottom: 30px;
+    }
+
+    .participant-info h2 {
+      margin: 0 0 5px 0;
+      color: var(--text);
+      font-size: 1.8rem;
+      font-weight: 700;
+    }
+
+    .participant-email {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin: 0;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .status-finished {
+      background-color: rgba(16, 185, 129, 0.2);
+      color: #10b981;
+    }
+
+    .status-in-progress {
+      background-color: rgba(245, 158, 11, 0.2);
+      color: #f59e0b;
+    }
+
+    .snapshot-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 20px;
+    }
+
+    .stat-item {
+      text-align: center;
+    }
+
+    .stat-value {
+      color: var(--primary);
+      font-size: 2.2rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 8px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background-color: var(--panel);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary) 0%, var(--success) 100%);
+      border-radius: 4px;
+      transition: width 0.3s ease;
+    }
+
+    .section-title {
+      color: var(--text);
+      font-size: 1.3rem;
+      margin: 40px 0 20px 0;
+      border-bottom: 2px solid var(--primary);
+      padding-bottom: 10px;
+      font-weight: 600;
+    }
+
+    .table-container {
+      background-color: var(--panel);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.95rem;
+    }
+
+    thead {
+      background-color: rgba(59, 130, 246, 0.1);
+      border-bottom: 2px solid var(--primary);
+    }
+
+    th {
+      padding: 16px;
+      text-align: left;
+      color: var(--primary);
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 0.85rem;
+      letter-spacing: 0.5px;
+    }
+
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    tbody tr:hover {
+      background-color: rgba(59, 130, 246, 0.05);
+      transition: background-color 0.2s ease;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .answer-cell {
+      font-family: 'Courier New', monospace;
+      font-size: 0.85rem;
+      max-width: 300px;
+      overflow-x: auto;
+      white-space: nowrap;
+      padding: 10px;
+      background-color: rgba(0, 0, 0, 0.2);
+      border-radius: 4px;
+    }
+
+    .snapshot-btn {
+      padding: 6px 12px;
+      border: 1px solid var(--primary);
+      background-color: rgba(59, 130, 246, 0.1);
+      color: var(--primary);
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+
+    .snapshot-btn:hover {
+      background-color: rgba(59, 130, 246, 0.2);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+    }
+
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 1000;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-content {
+      background-color: var(--panel);
+      margin: 5% auto;
+      padding: 30px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 90%;
+      max-width: 900px;
+      max-height: 80vh;
+      overflow-y: auto;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-title {
+      color: var(--text);
+      margin: 0;
+      font-size: 1.3rem;
+      font-weight: 600;
+    }
+
+    .close-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 1.5rem;
+      cursor: pointer;
+      transition: color 0.2s ease;
+    }
+
+    .close-btn:hover {
+      color: var(--text);
+    }
+
+    .snapshot-code {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      font-family: 'Courier New', monospace;
+      font-size: 0.9rem;
+      color: #d4d4d4;
+      white-space: pre;
+      overflow-x: auto;
+      line-height: 1.5;
+    }
+
+    .correct-badge {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .correct {
+      background-color: rgba(16, 185, 129, 0.2);
+      color: #10b981;
+    }
+
+    .incorrect {
+      background-color: rgba(239, 68, 68, 0.2);
+      color: #ef4444;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+    }
+
+    .empty-state-icon {
+      font-size: 3rem;
+      margin-bottom: 20px;
+    }
+
+    .empty-state-text {
+      font-size: 1.1rem;
+    }
+
+    @media (max-width: 768px) {
+      .navbar {
+        flex-direction: column;
+        gap: 15px;
+      }
+
+      .container {
+        padding: 20px;
+      }
+
+      .snapshot-header {
+        flex-direction: column;
+        gap: 15px;
+      }
+
+      .snapshot-stats {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      table {
+        font-size: 0.85rem;
+      }
+
+      th, td {
+        padding: 12px;
+      }
+
+      .answer-cell {
+        max-width: 150px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="navbar">
+    <h1>Participant Details</h1>
+    <div class="nav-buttons">
+      <button class="nav-btn back" onclick="goBack()">
+        ← Back
+      </button>
+      <button class="nav-btn logout" onclick="window.location.href='/auth/logout'">
+        Logout
+      </button>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- Participant Snapshot -->
+    <div class="participant-snapshot">
+      <div class="snapshot-header">
+        <div class="participant-info">
+          <h2>{{ participant_email }}</h2>
+          <p class="participant-email">Quiz Performance Analysis</p>
+        </div>
+        <span class="status-badge status-{{ 'finished' if status == 'Finished' else 'in-progress' }}">
+          {{ status }}
+        </span>
+      </div>
+
+      <div class="snapshot-stats">
+        <div class="stat-item">
+          <p class="stat-value">{{ correct_count }}</p>
+          <p class="stat-label">Correct Answers</p>
+        </div>
+        <div class="stat-item">
+          <p class="stat-value">{{ wrong_count }}</p>
+          <p class="stat-label">Wrong Answers</p>
+        </div>
+        <div class="stat-item">
+          <p class="stat-value">{{ score_percentage }}%</p>
+          <p class="stat-label">Score</p>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width: {{ score_percentage }}%"></div>
+          </div>
+        </div>
+        <div class="stat-item">
+          <p class="stat-value">{{ time_on_task }}</p>
+          <p class="stat-label">Time on Task</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Suggestions Analysis -->
+    <h3 class="section-title">Question Analysis & Suggestions</h3>
+    
+    {% if answers %}
+      <div style="margin-bottom: 20px;">
+        <button class="nav-btn back" onclick="downloadCSV()" style="background-color: #10b981;">
+          ⬇️ Download CSV
+        </button>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Line</th>
+              <th>Correct Answer</th>
+              <th>Student Answer</th>
+              <th>Result</th>
+              <th>Time Spent</th>
+              <th>Attempt</th>
+              <th>Snapshot</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for answer in answers %}
+              <tr>
+                <td><strong>#{{ answer.line_number }}</strong></td>
+                <td>
+                  <div class="answer-cell">{{ answer.correct_code }}</div>
+                </td>
+                <td>
+                  <div class="answer-cell">{{ answer.selected_code }}</div>
+                </td>
+                <td>
+                  <span class="correct-badge {{ 'correct' if answer.is_correct else 'incorrect' }}">
+                    {{ '✓ Correct' if answer.is_correct else '✗ Wrong' }}
+                  </span>
+                </td>
+                <td>{{ answer.time_spent | default('N/A') }}</td>
+                <td>{{ answer.attempt }}</td>
+                <td>
+                  <button class="snapshot-btn" onclick="showSnapshot('{{ answer.line_number }}', '{{ answer.timestamp | default('') }}')">
+                    📸 Snapshot
+                  </button>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-state-icon">📝</div>
+        <p class="empty-state-text">No response data available for this participant yet.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Snapshot Modal -->
+  <div id="snapshotModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="snapshotTitle" class="modal-title">Code Snapshot</h2>
+        <button class="close-btn" onclick="closeSnapshot()">&times;</button>
+      </div>
+      <div id="snapshotBody" class="snapshot-code"></div>
+    </div>
+  </div>
+
+  <script>
+    function goBack() {
+      const params = new URLSearchParams(window.location.search);
+      const assignmentId = params.get('assignment_id');
+      window.location.href = `/quiz_details.html?assignment_id=${assignmentId}`;
+    }
+
+    function downloadCSV() {
+      const params = new URLSearchParams(window.location.search);
+      const assignmentId = params.get('assignment_id');
+      const email = params.get('email');
+      
+      // Fetch CSV from backend
+      fetch(`/download_participant_csv?assignment_id=${assignmentId}&email=${encodeURIComponent(email)}`)
+        .then(response => response.blob())
+        .then(blob => {
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${email}_quiz_results.csv`;
+          document.body.appendChild(a);
+          a.click();
+          window.URL.revokeObjectURL(url);
+          document.body.removeChild(a);
+        })
+        .catch(error => {
+          console.error('Error:', error);
+          alert('Error downloading CSV');
+        });
+    }
+
+    function showSnapshot(lineNumber, timestamp) {
+      const modal = document.getElementById("snapshotModal");
+      const snapshotBody = document.getElementById("snapshotBody");
+      
+      // Get assignment and email from URL
+      const params = new URLSearchParams(window.location.search);
+      const assignmentId = params.get('assignment_id');
+      const email = params.get('email');
+      
+      if (!timestamp) {
+        alert('No timestamp data available for this submission');
+        return;
+      }
+      
+      // Fetch snapshot code
+      fetch(`/get_code_snapshot?assignment_id=${assignmentId}&email=${email}&timestamp=${encodeURIComponent(timestamp)}`)
+        .then(response => response.json())
+        .then(data => {
+          if (data.success) {
+            document.getElementById("snapshotTitle").textContent = `Code Snapshot - Line #${lineNumber}`;
+            snapshotBody.textContent = data.code;
+            modal.style.display = "block";
+          } else {
+            alert('Error loading snapshot: ' + (data.error || 'Unknown error'));
+          }
+        })
+        .catch(error => {
+          console.error('Error:', error);
+          alert('Error loading snapshot');
+        });
+    }
+
+    function closeSnapshot() {
+      const modal = document.getElementById("snapshotModal");
+      modal.style.display = "none";
+    }
+
+    window.onclick = function(event) {
+      const modal = document.getElementById("snapshotModal");
+      if (event.target == modal) {
+        modal.style.display = "none";
+      }
+    }
+  </script>
+</body>
+</html>
