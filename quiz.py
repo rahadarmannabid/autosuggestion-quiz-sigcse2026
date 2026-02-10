@@ -4,6 +4,7 @@ from dotenv import load_dotenv  # Import dotenv to load .env file
 import json
 import time
 import re
+import ast
 from compiler import run_submission
 
 # Load environment variables from the .env file
@@ -34,8 +35,18 @@ def extract_python_code(markdown_text: str) -> str:
     return match.group(1).strip() if match else markdown_text.strip()
 
 def extract_function_name(code: str) -> str:
+    try:
+        tree = ast.parse(code)
+        for node in tree.body:
+            if isinstance(node, ast.FunctionDef) and not node.name.startswith("__"):
+                return node.name
+    except Exception:
+        pass
+
     match = re.search(r"def\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(", code)
-    return match.group(1) if match else ""
+    if match and not match.group(1).startswith("__"):
+        return match.group(1)
+    return ""
 
 def remove_comments(code: str) -> str:
     """
@@ -111,7 +122,8 @@ def code_solution_generator(code, test_cases_text, constraints):
             f"3. Use descriptive variable names that explain what the values represent\n"
             f"4. Break down the logic into separate steps with intermediate variables\n"
             f"5. Use functional programming and avoid object-oriented programming\n"
-            f"6. Make the code readable through clear variable names and structure, NOT comments\n\n"
+            f"6. Do NOT define classes or __init__ methods. Provide exactly one top-level function.\n"
+            f"7. Make the code readable through clear variable names and structure, NOT comments\n\n"
             f"Example of GOOD style (step-by-step, NO COMMENTS):\n"
             f"def two_sum(nums, target):\n"
             f"    seen = {{}}\n"
@@ -174,23 +186,63 @@ def code_solution_generator(code, test_cases_text, constraints):
 
 
 
-def distractors_generator(code_snippet):
+def distractors_generator(code_snippet, problem_statement="", constraints="", test_cases="", correct_line=None, existing_distractors=None):
     """
     Generates distractors for the given code snippet using OpenAI's API.
+    Uses problem context and avoids duplicates or correct answers.
     """
-    prompt_1 = f"Generate a distractor with proper indentation for the following code:\n{code_snippet}.\n Give the only next line of python code in markdown format without any explanation."
-    # distractor_1 = extract_code_from_markdown(get_response(prompt_1))
-    distractor_1 = get_response(prompt_1)
+    existing_distractors = existing_distractors or []
+    correct_line = correct_line or code_snippet
 
+    prompt = (
+        "You are generating distractor code options for a line-by-line coding quiz.\n"
+        "Problem description:\n"
+        f"{problem_statement}\n\n"
+        "Constraints:\n"
+        f"{constraints}\n\n"
+        "Test cases:\n"
+        f"{test_cases}\n\n"
+        "Current correct line (must NOT be returned as a distractor):\n"
+        f"{correct_line}\n\n"
+        "Existing distractors to avoid (must NOT repeat):\n"
+        f"{existing_distractors}\n\n"
+        "Task: Generate TWO distinct, educationally plausible distractor lines.\n"
+        "Rules:\n"
+        "1) Return only a JSON array of two strings.\n"
+        "2) Each line must be valid Python with proper indentation relative to the current line.\n"
+        "3) Do NOT repeat the correct line or any existing distractors.\n"
+        "4) Do NOT include explanations, markdown, or extra text.\n"
+        "Current line context:\n"
+        f"{code_snippet}\n"
+    )
 
-    prompt_2 = f"Generate another distractor with proper indentation other than this  for the following code:\n{code_snippet}.\n Give the only next line python code in markdown format without any explanation."
-    # distractor_2 = extract_code_from_markdown(get_response(prompt_2))
-    distractor_2 = get_response(prompt_2)
+    for _ in range(3):
+        raw = get_response(prompt)
+        distractors = []
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, list):
+                distractors = [str(item).strip() for item in parsed]
+        except Exception:
+            lines = [line.strip() for line in raw.splitlines() if line.strip()]
+            distractors = lines[:2]
 
-    # print(type(code_snippet), type(distractor_1), type(distractor_2))  # Debugging line
-    # print(code_snippet, distractor_1, distractor_2)  # Debugging line
+        cleaned = []
+        for d in distractors:
+            if not d:
+                continue
+            if d == correct_line:
+                continue
+            if d in existing_distractors:
+                continue
+            if d in cleaned:
+                continue
+            cleaned.append(d)
 
-    return distractor_1, distractor_2
+        if len(cleaned) >= 2:
+            return cleaned[0], cleaned[1]
+
+    return "", ""
 
 
 # def extract_code_from_markdown(markdown: str) -> str:

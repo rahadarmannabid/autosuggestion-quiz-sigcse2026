@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Loading Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: linear-gradient(135deg, #1e1e1e 0%, #2d2d30 100%);
+      color: #ffffff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background-color: #252526;
+      border: 1px solid #3e3e42;
+      border-radius: 16px;
+      padding: 36px 32px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    }
+
+    .title {
+      font-size: 22px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #8b949e;
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .progress-wrap {
+      background: #1e1e1e;
+      border: 1px solid #3e3e42;
+      border-radius: 999px;
+      height: 16px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(135deg, #238636 0%, #2ea043 100%);
+      transition: width 0.2s ease;
+    }
+
+    .progress-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 12px;
+      font-size: 13px;
+      color: #c9d1d9;
+    }
+
+    .spinner {
+      width: 28px;
+      height: 28px;
+      border: 3px solid rgba(46, 160, 67, 0.2);
+      border-top-color: #2ea043;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 16px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="spinner"></div>
+    <div class="title">Preparing your dashboard</div>
+    <div class="subtitle">Loading your quizzes and analytics...</div>
+
+    <div class="progress-wrap" aria-label="Loading progress">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+    <div class="progress-meta">
+      <span id="progress-text">0%</span>
+      <span id="progress-status">Connecting</span>
+    </div>
+  </div>
+
+  <script>
+    const progressBar = document.getElementById('progress-bar');
+    const progressText = document.getElementById('progress-text');
+    const progressStatus = document.getElementById('progress-status');
+
+    let progress = 0;
+    let timer = null;
+
+    const setProgress = (value, status) => {
+      progress = Math.max(0, Math.min(100, value));
+      progressBar.style.width = `${progress}%`;
+      progressText.textContent = `${progress}%`;
+      if (status) progressStatus.textContent = status;
+    };
+
+    const startSimulatedProgress = () => {
+      timer = setInterval(() => {
+        if (progress < 85) {
+          setProgress(progress + Math.floor(Math.random() * 6) + 2, 'Loading data');
+        }
+      }, 180);
+    };
+
+    const finishProgress = () => {
+      if (timer) clearInterval(timer);
+      setProgress(100, 'Complete');
+      setTimeout(() => {
+        window.location.href = '/instructor/dashboard';
+      }, 300);
+    };
+
+    const preload = async () => {
+      try {
+        startSimulatedProgress();
+        const response = await fetch('/instructor/preload');
+        if (!response.ok) throw new Error('Preload failed');
+        setProgress(92, 'Finalizing');
+        finishProgress();
+      } catch (e) {
+        setProgress(100, 'Continuing');
+        window.location.href = '/instructor/dashboard';
+      }
+    };
+
+    preload();
+  </script>
+</body>
+</html>

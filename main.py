@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 import os
 import uuid
 from datetime import datetime, timedelta
+import time
 from firebase_admin import credentials, db, initialize_app
 import firebase_admin
 from quiz import code_solution_generator, distractors_generator
@@ -50,7 +51,7 @@ cred = credentials.Certificate({
     "type": "service_account",
     "project_id": os.getenv("FIREBASE_PROJECT_ID"),
     "private_key_id": os.getenv("FIREBASE_PRIVATE_KEY_ID"),
-    "private_key": os.getenv("FIREBASE_PRIVATE_KEY").replace("\\n", "\n"),
+    "private_key": (os.getenv("FIREBASE_PRIVATE_KEY") or "").replace("\\n", "\n"),
     "client_email": os.getenv("FIREBASE_CLIENT_EMAIL"),
     "client_id": os.getenv("FIREBASE_CLIENT_ID"),
     "auth_uri": "https://accounts.google.com/o/oauth2/auth",
@@ -70,9 +71,74 @@ SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", 587))
 EMAIL_ADDRESS = os.getenv("EMAIL_ADDRESS")
 EMAIL_PASSWORD = os.getenv("EMAIL_PASSWORD")
+ACCESS_CODE = os.getenv("ACCESS_CODE", "")
 
-# Allowed educational email domains
-ALLOWED_EDU_DOMAINS = os.getenv("ALLOWED_EDU_DOMAINS", "gmail.com,edu.com").split(",")
+# Allowed email domains (comma-separated) and optional .edu wildcard
+ALLOWED_EMAIL_DOMAINS = os.getenv("ALLOWED_EMAIL_DOMAINS", "").split(",")
+ALLOW_ANY_EDU = os.getenv("ALLOW_ANY_EDU", "false").strip().lower() in {"1", "true", "yes"}
+INSTRUCTOR_CACHE_TTL_SECONDS = int(os.getenv("INSTRUCTOR_CACHE_TTL_SECONDS", "900"))
+
+# In-memory cache for instructor data (email -> {data, fetched_at})
+instructor_cache = {}
+
+def fetch_instructor_tests(instructor_email: str) -> list:
+    """Fetch all quizzes for the instructor from the database."""
+    instructor_ref = db.reference(f'instructors/{sanitize_key(instructor_email)}/assignments')
+    quiz_ids = instructor_ref.get() or {}
+
+    tests = []
+    for quiz_id in quiz_ids.keys():
+        test_data = db.reference(f'assignments/{quiz_id}').get()
+        if test_data:
+            scores_ref = db.reference(f'scores/{quiz_id}')
+            scores_data = scores_ref.get() or {}
+
+            registered_scores = scores_data.get("registered", {}) if isinstance(scores_data, dict) else {}
+            unregistered_scores = scores_data.get("_unregistered", {}) if isinstance(scores_data, dict) else {}
+
+            if registered_scores or unregistered_scores:
+                attempted_ids = set(registered_scores.keys()) | set(unregistered_scores.keys())
+                attempted_count = len(attempted_ids)
+            else:
+                attempted_count = len(scores_data.keys()) if isinstance(scores_data, dict) else 0
+
+            participants = test_data.get("participants_id")
+            if isinstance(participants, dict):
+                participant_list = list(participants.keys())
+            elif isinstance(participants, list):
+                participant_list = [p for p in participants if str(p).strip()]
+            elif isinstance(participants, str):
+                participant_list = [
+                    p.strip()
+                    for p in participants.replace(";", ",").replace("\n", ",").split(",")
+                    if p.strip()
+                ]
+            else:
+                participant_list = []
+
+            total_participants = len(participant_list) if participant_list else attempted_count
+
+            test_data['attempted_count'] = attempted_count
+            test_data['total_participants'] = total_participants
+            tests.append(test_data)
+
+    tests.sort(key=lambda x: x.get("created_at", ""), reverse=True)
+    return tests
+
+def get_cached_instructor_tests(instructor_email: str, force_refresh: bool = False):
+    """Return cached tests if fresh; otherwise fetch and cache."""
+    now = time.time()
+    cached = instructor_cache.get(instructor_email)
+
+    if not force_refresh and cached and (now - cached["fetched_at"]) < INSTRUCTOR_CACHE_TTL_SECONDS:
+        return cached["data"], True
+
+    tests = fetch_instructor_tests(instructor_email)
+    instructor_cache[instructor_email] = {
+        "data": tests,
+        "fetched_at": now
+    }
+    return tests, False
 
 # In-memory OTP storage (email -> {otp, expiry})
 otp_store = {}
@@ -80,6 +146,9 @@ otp_store = {}
 def send_otp_email(email: str, otp: str):
     """Send OTP code via email (runs in background task)"""
     try:
+        if not EMAIL_ADDRESS or not EMAIL_PASSWORD:
+            logger.error("❌ Email configuration missing. Set EMAIL_ADDRESS and EMAIL_PASSWORD.")
+            return False
         logger.info(f"📧 Sending OTP email to {email}")
         msg = MIMEMultipart()
         msg['From'] = EMAIL_ADDRESS
@@ -149,13 +218,14 @@ async def send_otp(request: Request, background_tasks: BackgroundTasks, email: s
         email = email.lower().strip()
         email_domain = email.split("@")[1]
         
-        # Check if domain is allowed
-        allowed_domains = [d.strip() for d in ALLOWED_EDU_DOMAINS]
-        if email_domain not in allowed_domains:
+        # Check if domain is allowed (optional .edu wildcard + allowlist)
+        allowed_domains = [d.strip() for d in ALLOWED_EMAIL_DOMAINS if d.strip()]
+        is_edu_domain = email_domain.endswith(".edu")
+        if not (ALLOW_ANY_EDU and is_edu_domain) and email_domain not in allowed_domains:
             logger.warning(f"Disallowed domain: {email_domain}")
             return templates.TemplateResponse("instructor_login.html", {
                 "request": request,
-                "error": f"Email domain not allowed. Please use one of: {', '.join(allowed_domains)}"
+                "error": "Email domain not allowed. Please use an approved domain."
             })
         
         # Generate 6-digit OTP
@@ -241,8 +311,8 @@ async def verify_otp(request: Request, email: str = Form(...), otp: str = Form(.
             
             logger.info(f"Successful login for {email}")
             
-            # Redirect to dashboard
-            return RedirectResponse(url="/instructor/dashboard", status_code=303)
+            # Redirect to loading screen (preload data)
+            return RedirectResponse(url="/instructor/loading", status_code=303)
         else:
             # Increment attempts
             stored_data["attempts"] += 1
@@ -267,6 +337,37 @@ async def logout(request: Request):
     """Logout instructor"""
     request.session.clear()
     return RedirectResponse(url="/", status_code=303)
+
+@app.get("/instructor/loading", response_class=HTMLResponse)
+async def instructor_loading(request: Request):
+    """Loading screen while preloading instructor data"""
+    instructor_email = request.session.get("instructor_email")
+    if not instructor_email:
+        return RedirectResponse(url="/instructor/login", status_code=303)
+
+    return templates.TemplateResponse("instructor_loading.html", {
+        "request": request,
+        "instructor_email": instructor_email
+    })
+
+@app.get("/instructor/preload")
+async def instructor_preload(request: Request):
+    """Preload instructor data into cache"""
+    instructor_email = request.session.get("instructor_email")
+    if not instructor_email:
+        return JSONResponse({"success": False, "error": "Unauthorized"}, status_code=401)
+
+    try:
+        tests, cached = get_cached_instructor_tests(instructor_email)
+        request.session["instructor_preloaded"] = True
+        return JSONResponse({
+            "success": True,
+            "cached": cached,
+            "test_count": len(tests)
+        })
+    except Exception as e:
+        logger.error(f"Preload error: {e}")
+        return JSONResponse({"success": False, "error": "Preload failed"}, status_code=500)
 
 @app.delete("/instructor/delete-quiz/{assignment_id}")
 async def delete_quiz(request: Request, assignment_id: str):
@@ -310,52 +411,7 @@ async def instructor_dashboard(request: Request):
         return RedirectResponse(url="/instructor/login", status_code=303)
     
     try:
-        # Get all quiz IDs created by this instructor
-        instructor_ref = db.reference(f'instructors/{sanitize_key(instructor_email)}/assignments')
-        quiz_ids = instructor_ref.get() or {}
-        
-        tests = []
-        for quiz_id in quiz_ids.keys():
-            test_data = db.reference(f'assignments/{quiz_id}').get()
-            if test_data:
-                # Count actual students who attempted the quiz
-                scores_ref = db.reference(f'scores/{quiz_id}')
-                scores_data = scores_ref.get() or {}
-
-                registered_scores = scores_data.get("registered", {}) if isinstance(scores_data, dict) else {}
-                unregistered_scores = scores_data.get("_unregistered", {}) if isinstance(scores_data, dict) else {}
-
-                if registered_scores or unregistered_scores:
-                    attempted_ids = set(registered_scores.keys()) | set(unregistered_scores.keys())
-                    attempted_count = len(attempted_ids)
-                else:
-                    # Legacy schema: scores/{assignment_id}/{sanitized_email}
-                    attempted_count = len(scores_data.keys()) if isinstance(scores_data, dict) else 0
-
-                # Count total participants (enrolled list)
-                participants = test_data.get("participants_id")
-                if isinstance(participants, dict):
-                    participant_list = list(participants.keys())
-                elif isinstance(participants, list):
-                    participant_list = [p for p in participants if str(p).strip()]
-                elif isinstance(participants, str):
-                    participant_list = [
-                        p.strip()
-                        for p in participants.replace(";", ",").replace("\n", ",").split(",")
-                        if p.strip()
-                    ]
-                else:
-                    participant_list = []
-
-                total_participants = len(participant_list) if participant_list else attempted_count
-                
-                # Add attempted count to test data
-                test_data['attempted_count'] = attempted_count
-                test_data['total_participants'] = total_participants
-                tests.append(test_data)
-        
-        # Sort by created_at descending (newest first)
-        tests.sort(key=lambda x: x.get("created_at", ""), reverse=True)
+        tests, _ = get_cached_instructor_tests(instructor_email)
         
         return templates.TemplateResponse("instructor_dashboard.html", {
             "request": request,
@@ -1113,41 +1169,30 @@ async def read_teacher(request: Request):
     # Check if instructor is logged in
     if not request.session.get("instructor_email"):
         return RedirectResponse(url="/instructor/login", status_code=303)
-    return templates.TemplateResponse("teacher_v1.html", {"request": request})
+    return templates.TemplateResponse("teacher_wizard.html", {"request": request})
 
-@app.post("/submit_test", response_class=HTMLResponse)
-async def submit_test(request: Request,
-                      testName: str = Form(...),
-                      problemStatement: str = Form(...),
-                      constraints: str = Form(""),
-                      testCases: str = Form(""),
-                      max_attempt: int = Form(1),
-                      time: int = Form(0),
-                      participants_email: str = Form("")):
-    assignment_id = str(uuid.uuid4())
+@app.post("/instructor/save_quiz")
+async def save_quiz(request: Request, payload: dict = Body(...)):
+    """Save quiz from unified wizard (JSON)."""
+    instructor_email = request.session.get("instructor_email")
+
+    if not instructor_email:
+        return JSONResponse({"success": False, "error": "Not authenticated"}, status_code=401)
+
+    assignment_id = payload.get("assignment_id") or str(uuid.uuid4())
+    participants_email = payload.get("participants_email", "")
+    participants_id = [email.strip() for email in participants_email.split(',') if email.strip()] if participants_email else []
+
     try:
-        # Get instructor email from session
-        instructor_email = request.session.get("instructor_email", "unknown")
-        
-        # Parse participants (empty string = public quiz, anyone can access)
-        participants_id = [email.strip() for email in participants_email.split(',') if email.strip()] if participants_email else []
-        
-        # Generate AI solution (handles empty constraints/testCases gracefully)
-        code = code_solution_generator(
-            problemStatement,
-            testCases if testCases else "No test cases provided",
-            constraints if constraints else "No constraints specified"
-        )
-
         test_data = {
             "assignment_id": assignment_id,
-            "testName": testName,
-            "problemStatement": problemStatement,
-            "constraints": constraints,
-            "testCases": testCases,
-            "solution": code,
-            "max_attempt": max_attempt,
-            "time": time,
+            "testName": payload.get("testName", ""),
+            "problemStatement": payload.get("problemStatement", ""),
+            "constraints": payload.get("constraints", ""),
+            "testCases": payload.get("testCases", ""),
+            "solution": payload.get("solution", ""),
+            "max_attempt": int(payload.get("max_attempt", 1)),
+            "time": int(payload.get("time", 0)),
             "timestamp": datetime.utcnow().isoformat() + 'Z',
             "participants_id": participants_id,
             "created_by": instructor_email,
@@ -1155,18 +1200,111 @@ async def submit_test(request: Request,
         }
 
         db.reference(f'assignments/{assignment_id}').set(test_data)
-        
-        # Also store reference under instructor for quick lookup
         db.reference(f'instructors/{sanitize_key(instructor_email)}/assignments/{assignment_id}').set(True)
 
+        return JSONResponse({"success": True, "assignment_id": assignment_id})
     except Exception as e:
-        print(f"Error saving test to Firebase: {e}")
-        return templates.TemplateResponse("teacher_v1.html", {
-            "request": request,
-            "message": "There was an error submitting your test. Please try again."
-        }, status_code=500)
+        print(f"Error saving quiz (wizard): {e}")
+        return JSONResponse({"success": False, "error": "Failed to save quiz"}, status_code=500)
 
-    return RedirectResponse(url=f"/teacher_v2.html?assignment_id={assignment_id}", status_code=303)
+@app.post("/instructor/generate_distractors")
+async def generate_distractors(payload: dict = Body(...)):
+    try:
+        assignment_id = payload.get("assignment_id")
+        line_text = payload.get("line_text", "")
+        existing_distractors = payload.get("existing_distractors", [])
+        if not line_text.strip():
+            return {"distractors": []}
+
+        problem_statement = payload.get("problem_statement", "")
+        constraints = payload.get("constraints", "")
+        test_cases = payload.get("test_cases", "")
+        if assignment_id:
+            assignment_data = db.reference(f'assignments/{assignment_id}').get() or {}
+            problem_statement = assignment_data.get("problemStatement", "")
+            constraints = assignment_data.get("constraints", "")
+            test_cases = assignment_data.get("testCases", "")
+
+            stored_all = normalize_distractors(assignment_data.get("distractors", {}))
+            stored = stored_all.get(str(payload.get("line_index", "")), {})
+            stored_list = stored.get("distractors", []) if isinstance(stored, dict) else []
+            existing_distractors = list({*existing_distractors, *stored_list})
+
+        distractor1, distractor2 = distractors_generator(
+            line_text,
+            problem_statement=problem_statement,
+            constraints=constraints,
+            test_cases=test_cases,
+            correct_line=line_text,
+            existing_distractors=existing_distractors
+        )
+        distractors = [
+            extract_python_code(distractor1).strip(),
+            extract_python_code(distractor2).strip()
+        ]
+        distractors = [d for d in distractors if d]
+
+        return {"distractors": distractors}
+    except Exception as e:
+        print(f"Error generating distractors: {e}")
+        return JSONResponse({"error": "Failed to generate distractors"}, status_code=500)
+
+@app.post("/instructor/save_distractors")
+async def save_distractors(payload: dict = Body(...)):
+    try:
+        assignment_id = payload.get("assignment_id")
+        distractors = payload.get("distractors", {})
+
+        if not assignment_id:
+            return JSONResponse({"success": False, "error": "Missing assignment_id"}, status_code=400)
+
+        db.reference(f'assignments/{assignment_id}/distractors').set(distractors)
+
+        return {"success": True, "redirect_url": f"/instructor/distractors/summary?assignment_id={assignment_id}"}
+    except Exception as e:
+        print(f"Error saving distractors: {e}")
+        return JSONResponse({"success": False, "error": "Failed to save distractors"}, status_code=500)
+
+@app.post("/instructor/generate_single_distractor")
+async def generate_single_distractor(payload: dict = Body(...)):
+    try:
+        assignment_id = payload.get("assignment_id")
+        line_text = payload.get("line_text", "")
+        existing_distractors = payload.get("existing_distractors", [])
+        if not line_text.strip():
+            return {"distractor": ""}
+
+        problem_statement = ""
+        constraints = ""
+        test_cases = ""
+        if assignment_id:
+            assignment_data = db.reference(f'assignments/{assignment_id}').get() or {}
+            problem_statement = assignment_data.get("problemStatement", "")
+            constraints = assignment_data.get("constraints", "")
+            test_cases = assignment_data.get("testCases", "")
+
+            stored_all = normalize_distractors(assignment_data.get("distractors", {}))
+            stored = stored_all.get(str(payload.get("line_index", "")), {})
+            stored_list = stored.get("distractors", []) if isinstance(stored, dict) else []
+            existing_distractors = list({*existing_distractors, *stored_list})
+
+        d1, d2 = distractors_generator(
+            line_text,
+            problem_statement=problem_statement,
+            constraints=constraints,
+            test_cases=test_cases,
+            correct_line=line_text,
+            existing_distractors=existing_distractors
+        )
+
+        candidates = [extract_python_code(d1).strip(), extract_python_code(d2).strip()]
+        candidates = [c for c in candidates if c and c not in existing_distractors and c != line_text]
+        distractor = candidates[0] if candidates else ""
+
+        return {"distractor": distractor}
+    except Exception as e:
+        print(f"Error generating single distractor: {e}")
+        return JSONResponse({"error": "Failed to generate distractor"}, status_code=500)
 
 @app.get("/teacher_v2.html", response_class=HTMLResponse)
 async def read_teacher_v2(request: Request, assignment_id: str):
@@ -1284,6 +1422,18 @@ async def websocket_code_step(websocket: WebSocket, assignment_id: str):
 
 def sanitize_key(key: str) -> str:
     return re.sub(r'[.#$\[\]/:]', '_', key)
+
+def normalize_distractors(raw):
+    if isinstance(raw, list):
+        normalized = {}
+        for idx, entry in enumerate(raw):
+            if entry is None:
+                continue
+            normalized[str(idx)] = entry
+        return normalized
+    if isinstance(raw, dict):
+        return {str(k): v for k, v in raw.items()}
+    return {}
 
 @app.get("/download_quiz_all_participants_csv")
 async def download_quiz_all_participants_csv(assignment_id: str):
@@ -1622,7 +1772,7 @@ async def log_answer(payload: dict = Body(...)):
 async def mark_completed(payload: dict = Body(...)):
     try:
         assignment_id = payload.get("assignment_id")
-        email = sanitize_key(payload.get("email"))
+        email = sanitize_key(str(payload.get("email", "")))
         if assignment_id and email:
             db.reference(f"completion/{assignment_id}/{email}").set(True)
             return {"status": "marked"}
@@ -1637,7 +1787,7 @@ async def mark_completed(payload: dict = Body(...)):
 async def save_progress(payload: dict = Body(...)):
     try:
         assignment_id = payload.get("assignment_id")
-        email = sanitize_key(payload.get("email"))
+        email = sanitize_key(str(payload.get("email", "")))
         current_line = payload.get("current_line")
         editor_lines = payload.get("editor_lines")
 

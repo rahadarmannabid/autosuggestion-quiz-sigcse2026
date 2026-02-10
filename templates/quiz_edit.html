@@ -580,6 +580,12 @@
   <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/line-numbers/prism-line-numbers.min.js"></script>
   <script>
+    const fetchWithTimeout = (url, options = {}, timeoutMs = 60000) => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      return fetch(url, { ...options, signal: controller.signal })
+        .finally(() => clearTimeout(timeoutId));
+    };
     function deleteQuiz(quizId) {
       if (confirm('Are you sure you want to delete this quiz? This action cannot be undone.')) {
         fetch(`/instructor/delete-quiz/${quizId}`, {
@@ -680,7 +686,7 @@
       const originalText = btn.textContent;
       btn.textContent = '⏳ Regenerating...';
 
-      fetch(`/regenerate_code`, {
+      fetchWithTimeout(`/regenerate_code`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -704,7 +710,10 @@
         btn.disabled = false;
         btn.textContent = originalText;
         console.error('Error:', error);
-        alert('❌ An error occurred');
+        const message = error.name === 'AbortError'
+          ? '❌ Request timed out. Please try again.'
+          : '❌ An error occurred';
+        alert(message);
       });
     }
   </script>

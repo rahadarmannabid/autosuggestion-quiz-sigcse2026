@@ -5,6 +5,8 @@
   <title>Test Summary</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+  <script type="module" src="https://unpkg.com/@material/web/all.js?module"></script>
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
   <style>
     * {
@@ -28,6 +30,11 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 1000;
     }
 
     .header h1 {
@@ -58,9 +65,93 @@
       border-color: #58a6ff;
     }
 
+    .progress-bar {
+      position: fixed;
+      top: 65px;
+      left: 0;
+      right: 0;
+      z-index: 900;
+      background-color: #0d1117;
+      border-bottom: 1px solid #30363d;
+      padding: 16px 36px;
+    }
+
+    .progress-wrap {
+      max-width: 1300px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .stepper {
+      display: flex;
+      gap: 30px;
+      align-items: center;
+      flex: 1;
+    }
+
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #8b949e;
+      font-size: 0.8rem;
+    }
+
+    .circle {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #30363d;
+      color: #c9d1d9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .step.active {
+      color: #1f6feb;
+      font-weight: 600;
+    }
+
+    .step.active .circle {
+      background: #1f6feb;
+      color: #ffffff;
+    }
+
+    .step.done {
+      color: #3fb950;
+    }
+
+    .step.done .circle {
+      background: #3fb950;
+      color: #0d1117;
+    }
+
+    .progress-actions {
+      display: flex;
+      gap: 8px;
+      margin-left: 12px;
+    }
+
+    .progress-btn {
+      padding: 6px 10px;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      background-color: #21262d;
+      color: #c9d1d9;
+      cursor: pointer;
+      font-size: 0.75rem;
+    }
+
     .split-view {
       display: flex;
-      height: calc(100vh - 65px);
+      height: calc(100vh - 170px);
+      margin-top: 170px;
     }
 
     .left-panel {
@@ -236,7 +327,22 @@
     <h1>📝 Test Summary</h1>
     <div class="header-actions">
       <button class="btn" onclick="window.location.href='/instructor/dashboard'">📊 Dashboard</button>
+      <button class="btn" onclick="window.location.href='/instructor/distractors?assignment_id={{ assignment_id }}'">🧩 Distractors</button>
       <button class="btn" onclick="window.location.href='/teacher_v1.html'">+ Create New Quiz</button>
+    </div>
+  </div>
+
+  <div class="progress-bar">
+    <div class="progress-wrap">
+      <div class="stepper">
+        <div class="step done"><div class="circle">1</div>Problem Setup</div>
+        <div class="step done"><div class="circle">2</div>Distractors</div>
+        <div class="step active"><div class="circle">3</div>Summary</div>
+      </div>
+      <div class="progress-actions">
+        <button class="progress-btn" onclick="window.location.href='/instructor/distractors?assignment_id={{ assignment_id }}'">Back</button>
+        <button class="progress-btn" onclick="window.location.href='/instructor/dashboard'">Finish</button>
+      </div>
     </div>
   </div>
 
