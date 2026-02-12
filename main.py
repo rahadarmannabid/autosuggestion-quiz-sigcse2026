@@ -395,6 +395,10 @@ async def delete_quiz(request: Request, assignment_id: str):
         instructor_ref = db.reference(f'instructors/{sanitize_key(instructor_email)}/assignments/{assignment_id}')
         instructor_ref.delete()
         
+        # Invalidate the instructor's cache to reflect the deletion
+        if instructor_email in instructor_cache:
+            del instructor_cache[instructor_email]
+        
         logging.info(f"Quiz {assignment_id} deleted by {instructor_email}")
         return JSONResponse({"success": True})
         
@@ -479,6 +483,8 @@ async def quiz_edit(request: Request, assignment_id: str):
         code_lines = code_description.split('\n') if code_description else []
         num_questions = len(code_lines)
         
+        distractors = normalize_distractors(quiz_data.get("distractors", {}))
+
         return templates.TemplateResponse("quiz_edit.html", {
             "request": request,
             "quiz_id": assignment_id,
@@ -490,6 +496,7 @@ async def quiz_edit(request: Request, assignment_id: str):
             "max_attempts": max_attempts,
             "total_participants": len(participants_id),
             "created_date": created_date,
+            "distractors": distractors,
             "quiz_data": {
                 "problem_statement": problem_statement,
                 "test_cases": test_cases,
@@ -1361,6 +1368,9 @@ async def websocket_code_step(websocket: WebSocket, assignment_id: str):
         cleaned_solution = extract_python_code(raw_solution)
         code_lines = cleaned_solution.splitlines()  # preserve indentation
 
+        # Get instructor-created distractors from database
+        instructor_distractors = normalize_distractors(data.get("distractors", {}))
+
         # Identify the user from query string
         user_email = websocket.query_params.get("email", "anonymous")
         user_key = sanitize_key(user_email)
@@ -1390,17 +1400,25 @@ async def websocket_code_step(websocket: WebSocket, assignment_id: str):
             current_line = code_lines[index]
             indentation = current_line[:len(current_line) - len(current_line.lstrip())]  # capture indentation
 
-            # For the first line (index 0), don't generate distractors
+            # Get instructor-created distractors for this line
+            line_distractors_data = instructor_distractors.get(str(index), {})
+            
+            # For the first line (index 0), don't show distractors
             if index == 0:
                 choices = [current_line]
-            else:
-                # Generate distractors and re-indent them
-                distractor1, distractor2 = distractors_generator(current_line)
-                distractor1_clean = indentation + extract_python_code(distractor1).strip()
-                distractor2_clean = indentation + extract_python_code(distractor2).strip()
-
-                choices = [current_line, distractor1_clean, distractor2_clean]
+            elif isinstance(line_distractors_data, dict) and line_distractors_data.get("distractors"):
+                # Use ONLY instructor-created distractors (no AI fallback)
+                instructor_created = line_distractors_data.get("distractors", [])
+                
+                # Apply proper indentation to each distractor
+                indented_distractors = [indentation + d.strip() for d in instructor_created if d.strip()]
+                
+                # Combine correct answer with distractors and shuffle
+                choices = [current_line] + indented_distractors
                 random.shuffle(choices)
+            else:
+                # If no instructor distractors exist, show only the correct line
+                choices = [current_line]
 
             await websocket.send_text(json.dumps({
                 "line_number": index + 1,

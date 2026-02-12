@@ -121,6 +121,80 @@
       flex-direction: column;
     }
 
+    .summary-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .summary-item {
+      background-color: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .summary-row {
+      display: grid;
+      grid-template-columns: 44px 1fr 44px;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 12px;
+      background: #0f1622;
+      cursor: pointer;
+    }
+
+    .summary-row:hover {
+      background: #111b2a;
+    }
+
+    .summary-line-number {
+      color: #8b949e;
+      font-size: 0.8rem;
+      text-align: center;
+    }
+
+    .summary-code {
+      background-color: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      padding: 6px 8px;
+      white-space: pre;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 0.78rem;
+      line-height: 1.5;
+    }
+
+    .summary-count {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #1f6feb;
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+      justify-self: end;
+    }
+
+    .summary-details {
+      padding: 10px 12px 14px;
+      border-top: 1px solid #30363d;
+      background: #0d1117;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .summary-details-title {
+      color: #8b949e;
+      font-size: 0.75rem;
+      margin-bottom: 8px;
+    }
+
     h1 {
       font-size: 1.5rem;
       color: #58a6ff;
@@ -167,6 +241,20 @@
       padding: 2px 6px;
       border-radius: 3px;
       font-weight: 600;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #0d1117;
+      color: #58a6ff;
+      border: 1px solid #58a6ff;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      margin-right: 6px;
+      margin-bottom: 6px;
     }
 
     .badge-required {
@@ -564,11 +652,35 @@
     <!-- RIGHT: Code Preview -->
     <div class="code-container">
       <div class="code-title">
-        <span>💻 Generated Code</span>
+        <span>🧩 Distractor Summary</span>
         <span class="line-count">{{ num_questions }} lines</span>
       </div>
-      {% if code_description %}
-        <pre class="code-content line-numbers"><code class="language-python">{{ code_description | e }}</code></pre>
+      {% if code_lines %}
+        <div class="summary-list">
+          {% for line in code_lines %}
+            {% set entry = distractors.get(loop.index0|string, {}) %}
+            {% set items = entry.get('distractors', []) if entry is mapping else [] %}
+            <div class="summary-item">
+              <div class="summary-row" data-summary-row="{{ loop.index0 }}">
+                <div class="summary-line-number">{{ loop.index }}</div>
+                <div class="summary-code">{{ line }}</div>
+                <div class="summary-count">{{ items|length }}</div>
+              </div>
+              <div class="summary-details hidden" data-summary-details="{{ loop.index0 }}">
+                <div class="summary-details-title">Distractors</div>
+                {% if items %}
+                  <div>
+                    {% for item in items %}
+                      <div class="pill">{{ item }}</div>
+                    {% endfor %}
+                  </div>
+                {% else %}
+                  <span class="badge">No distractors</span>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
       {% else %}
         <div class="code-content empty">No code generated yet</div>
       {% endif %}
@@ -716,6 +828,18 @@
         alert(message);
       });
     }
+
+    document.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target : event.target.parentElement;
+      if (!target) return;
+      const summaryRow = target.closest('.summary-row');
+      if (!summaryRow) return;
+      const index = summaryRow.dataset.summaryRow;
+      const details = document.querySelector(`[data-summary-details="${index}"]`);
+      if (details) {
+        details.classList.toggle('hidden');
+      }
+    });
   </script>
 </body>
 </html>

@@ -45,6 +45,34 @@
       gap: 10px;
     }
 
+    .navbar-btn {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: 'Fira Code', monospace;
+      font-size: 0.85rem;
+      transition: all 0.3s ease;
+    }
+
+    .navbar-btn.dashboard {
+      background-color: #30363d;
+      color: #c9d1d9;
+    }
+
+    .navbar-btn.dashboard:hover {
+      background-color: #484f58;
+    }
+
+    .navbar-btn.logout {
+      background-color: #da3633;
+      color: white;
+    }
+
+    .navbar-btn.logout:hover {
+      background-color: #f85149;
+    }
+
     .btn {
       padding: 8px 14px;
       border: 1px solid #30363d;
@@ -364,12 +392,12 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: rgba(88, 166, 255, 0.1);
+      background: #0d1117;
       color: #58a6ff;
-      border: 1px solid rgba(88, 166, 255, 0.3);
-      padding: 4px 8px;
+      border: 1px solid #58a6ff;
+      padding: 4px 10px;
       border-radius: 999px;
-      font-size: 0.72rem;
+      font-size: 0.8rem;
       margin-right: 6px;
       margin-bottom: 6px;
     }
@@ -513,8 +541,8 @@
   <header class="header">
     <h1>Create Quiz Wizard</h1>
     <div class="header-actions">
-      <a class="btn" href="/instructor/dashboard">Dashboard</a>
-      <a class="btn" href="/auth/logout">Logout</a>
+      <button class="navbar-btn dashboard" onclick="window.location.href='/instructor/dashboard'">📊 My Dashboard</button>
+      <button class="navbar-btn logout" onclick="window.location.href='/auth/logout'">Logout</button>
     </div>
   </header>
 
@@ -761,6 +789,7 @@
       }
 
       setButtonLoading(elements.generateSolutionBtn, true);
+      setButtonLoading(elements.regenerateBtn, true);
       setLoading(true);
       try {
         const response = await fetchWithTimeout('/regenerate_code', {
@@ -787,6 +816,7 @@
       } finally {
         setLoading(false);
         setButtonLoading(elements.generateSolutionBtn, false);
+        setButtonLoading(elements.regenerateBtn, false);
       }
     };
 

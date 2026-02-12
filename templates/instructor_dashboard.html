@@ -148,12 +148,47 @@
       transform: translateY(-3px);
     }
 
+    .quiz-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
     .quiz-title {
       color: var(--text);
       font-size: 1.05rem;
-      margin: 0 0 12px 0;
+      margin: 0;
       word-break: break-word;
       font-weight: 700;
+    }
+
+    .quiz-delete-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid #ef4444;
+      background: rgba(239, 68, 68, 0.1);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+      font-size: 1rem;
+    }
+
+    .quiz-delete-btn .delete-icon {
+      width: 18px;
+      height: 18px;
+    }
+
+    .quiz-delete-btn:hover {
+      background: #ef4444;
+      color: #ffffff;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(239, 68, 68, 0.35);
     }
 
     .quiz-info {
@@ -350,18 +385,25 @@
     </div>
 
     {% if tests %}
-      <div class="stats">
+      <div class="stats" id="statsWrap">
         <div class="stat-card">
-          <p class="stat-number">{{ tests|length }}</p>
+          <p class="stat-number" id="quizCount">{{ tests|length }}</p>
           <p class="stat-label">Quizzes Created</p>
         </div>
       </div>
 
       <h3 class="section-title">Your Quizzes</h3>
-      <div class="quiz-grid">
+      <div class="quiz-grid" id="quizGrid">
         {% for test in tests %}
-          <div class="quiz-card">
-            <h4 class="quiz-title">{{ test.testName }}</h4>
+          <div class="quiz-card" data-quiz-id="{{ test.assignment_id }}">
+            <div class="quiz-card-header">
+              <h4 class="quiz-title">{{ test.testName }}</h4>
+              <button class="quiz-delete-btn" onclick="deleteQuiz('{{ test.assignment_id }}', '{{ test.testName | e }}')" aria-label="Delete quiz">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="delete-icon">
+                  <path d="M3 6h18v2H3V6zm3 2v12c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V8h3V6h-4V4c0-1.1-.9-2-2-2h-4c-1.1 0-2 .9-2 2v2H6v2zm2 2v8h2v-8H8zm4 0v8h2v-8h-2zm4 0v8h2v-8h-2z"></path>
+                </svg>
+              </button>
+            </div>
             
             <div class="quiz-info">
               <span class="quiz-info-label">Created</span>
@@ -428,8 +470,31 @@
         .then(response => response.json())
         .then(data => {
           if (data.success) {
-            alert('Quiz deleted successfully!');
-            window.location.reload();
+            const card = document.querySelector(`[data-quiz-id="${quizId}"]`);
+            if (card) {
+              card.remove();
+            }
+            const countEl = document.getElementById('quizCount');
+            const grid = document.getElementById('quizGrid');
+            const stats = document.getElementById('statsWrap');
+            if (countEl) {
+              const nextCount = Math.max(0, Number(countEl.textContent || '0') - 1);
+              countEl.textContent = String(nextCount);
+              if (nextCount === 0 && grid) {
+                grid.innerHTML = `
+                  <div class="empty-state">
+                    <div class="empty-state-icon">🎯</div>
+                    <p class="empty-state-text">You haven't created any quizzes yet.</p>
+                    <button class="empty-state-btn" onclick="window.location.href='/teacher_v1.html'">
+                      Create Your First Quiz
+                    </button>
+                  </div>
+                `;
+                if (stats) {
+                  stats.remove();
+                }
+              }
+            }
           } else {
             alert('Failed to delete quiz: ' + (data.error || 'Unknown error'));
           }

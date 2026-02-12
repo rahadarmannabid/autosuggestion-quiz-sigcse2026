@@ -99,89 +99,44 @@ def remove_comments(code: str) -> str:
 
 def code_solution_generator(code, test_cases_text, constraints):
     """
-    Tries to generate a working solution using OpenAI up to 3 times.
-    Returns the working code if successful, otherwise returns 'Failed after 3 attempts.'
+    Generate a solution using the problem description, test cases, and constraints.
+    Returns the first generated code without executing or validating test cases.
     """
 
-    # Load compiler once
-    try:
-        with open("compiler.py", "r") as f:
-            compiler_code = f.read()
-        exec(compiler_code, globals())
-    except Exception:
-        return "Failed to load compiler"
+    prompt = (
+        f"Generate a clear, step-by-step solution for the following problem:\n{code}\n"
+        f"Consider the test cases: {test_cases_text} and constraints: {constraints}.\n\n"
+        f"CRITICAL REQUIREMENTS:\n"
+        f"1. DO NOT include ANY comments (no # comments, no docstrings, no explanations)\n"
+        f"2. Write the solution in multiple clear steps, NOT as a single line or one-liner\n"
+        f"3. Use descriptive variable names that explain what the values represent\n"
+        f"4. Break down the logic into separate steps with intermediate variables\n"
+        f"5. Use functional programming and avoid object-oriented programming\n"
+        f"6. Do NOT define classes or __init__ methods. Provide exactly one top-level function.\n"
+        f"7. Make the code readable through clear variable names and structure, NOT comments\n\n"
+        f"Example of GOOD style (step-by-step, NO COMMENTS):\n"
+        f"def two_sum(nums, target):\n"
+        f"    seen = {{}}\n"
+        f"    \n"
+        f"    for i, num in enumerate(nums):\n"
+        f"        complement = target - num\n"
+        f"        \n"
+        f"        if complement in seen:\n"
+        f"            return [seen[complement], i]\n"
+        f"        \n"
+        f"        seen[num] = i\n"
+        f"    \n"
+        f"    return None\n\n"
+        f"Example of BAD style (avoid this - too concise):\n"
+        f"def two_sum(nums, target):\n"
+        f"    return next((i, j) for i in range(len(nums)) for j in range(i + 1, len(nums)) if nums[i] + nums[j] == target)\n\n"
+        f"Give the Python code in markdown format without additional explanation. \n"
+        f"The output should only include necessary libraries (if any) and the function with clear steps.\n"
+        f"Remember: ABSOLUTELY NO COMMENTS in the code.\n"
+    )
 
-    for attempt in range(3):
-        # 1. Generate code
-        prompt = (
-            f"Generate a clear, step-by-step solution for the following problem:\n{code}\n"
-            f"Consider the test cases: {test_cases_text} and constraints: {constraints}.\n\n"
-            f"CRITICAL REQUIREMENTS:\n"
-            f"1. DO NOT include ANY comments (no # comments, no docstrings, no explanations)\n"
-            f"2. Write the solution in multiple clear steps, NOT as a single line or one-liner\n"
-            f"3. Use descriptive variable names that explain what the values represent\n"
-            f"4. Break down the logic into separate steps with intermediate variables\n"
-            f"5. Use functional programming and avoid object-oriented programming\n"
-            f"6. Do NOT define classes or __init__ methods. Provide exactly one top-level function.\n"
-            f"7. Make the code readable through clear variable names and structure, NOT comments\n\n"
-            f"Example of GOOD style (step-by-step, NO COMMENTS):\n"
-            f"def two_sum(nums, target):\n"
-            f"    seen = {{}}\n"
-            f"    \n"
-            f"    for i, num in enumerate(nums):\n"
-            f"        complement = target - num\n"
-            f"        \n"
-            f"        if complement in seen:\n"
-            f"            return [seen[complement], i]\n"
-            f"        \n"
-            f"        seen[num] = i\n"
-            f"    \n"
-            f"    return None\n\n"
-            f"Example of BAD style (avoid this - too concise):\n"
-            f"def two_sum(nums, target):\n"
-            f"    return next((i, j) for i in range(len(nums)) for j in range(i + 1, len(nums)) if nums[i] + nums[j] == target)\n\n"
-            f"Give the Python code in markdown format without additional explanation. \n"
-            f"The output should only include necessary libraries (if any) and the function with clear steps.\n"
-            f"Remember: ABSOLUTELY NO COMMENTS in the code.\n"
-        )
-        code_solution = extract_python_code(get_response(prompt))
-        
-        code_solution = remove_comments(code_solution)
-
-        # 2. Extract function name
-        function_name = extract_function_name(code_solution)
-        if not function_name:
-            continue
-
-        # 3. Get formatted test cases
-        prompt = (
-            f"Format the following examples into valid Python code that defines a variable `test_cases`:\n"
-            f"{test_cases_text}\n"
-            f"Each test case should be a dictionary with 'input' (tuple of inputs) and 'expected' output.\n"
-            f"Return markdown-formatted Python code only."
-        )
-        formatted_test_cases_code = extract_python_code(get_response(prompt))
-
-        # 4. Evaluate test cases
-        try:
-            exec(formatted_test_cases_code, globals())  # defines `test_cases`
-        except Exception:
-            continue
-
-        if not isinstance(test_cases, list):
-            continue
-
-        # 5. Run code with compiler
-        try:
-            result = run_submission(code_solution, function_name, test_cases)
-            if result == 1:
-                print("✅ Passed all test cases.")
-                return code_solution
-        except Exception:
-            continue
-
-    print("❌ Failed after 3 attempts.")
-    return "Failed after 3 attempts."
+    code_solution = extract_python_code(get_response(prompt))
+    return remove_comments(code_solution)
 
 
 
