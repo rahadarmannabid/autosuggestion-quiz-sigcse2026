@@ -35,6 +35,12 @@ load_dotenv()
 # Initialize FastAPI app
 app = FastAPI()
 
+# Health check endpoint for Docker
+@app.get("/health")
+async def health_check():
+    """Health check endpoint for Docker/container orchestration"""
+    return {"status": "healthy", "timestamp": datetime.now().isoformat()}
+
 # Initialize rate limiter (3 requests per minute for OTP endpoints)
 limiter = Limiter(key_func=get_remote_address)
 app.state.limiter = limiter

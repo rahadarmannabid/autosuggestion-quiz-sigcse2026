@@ -1,0 +1,43 @@
+# Git
+.git
+.gitignore
+.github
+
+# Environment
+.env
+.env.json
+.env.local
+.venv
+venv/
+env/
+
+# Python
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+*.egg-info
+dist
+build
+*.egg
+.pytest_cache
+.coverage
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+.DS_Store
+
+# OS
+Thumbs.db
+*.log
+
+# Docker
+docker-compose.override.yml
+
+# CI/CD
+.gitlab-ci.yml
+.github/workflows
