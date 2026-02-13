@@ -363,6 +363,44 @@
         grid-template-columns: 1fr;
       }
     }
+
+    .pagination {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      margin-top: 32px;
+      padding: 20px;
+    }
+
+    .pagination-btn {
+      padding: 10px 20px;
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 500;
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+
+    .pagination-btn:not(.disabled):hover {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: white;
+      transform: translateY(-1px);
+    }
+
+    .pagination-btn.disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .pagination-info {
+      color: var(--muted);
+      font-weight: 500;
+    }
   </style>
 </head>
 <body>
@@ -387,15 +425,28 @@
     {% if tests %}
       <div class="stats" id="statsWrap">
         <div class="stat-card">
-          <p class="stat-number" id="quizCount">{{ tests|length }}</p>
-          <p class="stat-label">Quizzes Created</p>
+          <p class="stat-number" id="quizCount">{{ total_tests }}</p>
+          <p class="stat-label">Total Quizzes</p>
         </div>
+        <div class="stat-card">
+          <p class="stat-number">{{ total_participants_attended }}</p>
+          <p class="stat-label">Participants Attended</p>
+        </div>
+      </div>
+
+      <div style="margin-bottom: 24px;">
+        <input 
+          type="text" 
+          id="searchInput" 
+          placeholder="Search quizzes by name or description..." 
+          style="width: 100%; padding: 12px 16px; border-radius: 8px; border: 1px solid var(--border); background-color: var(--panel); color: var(--text); font-size: 0.95rem; font-family: inherit;"
+        >
       </div>
 
       <h3 class="section-title">Your Quizzes</h3>
       <div class="quiz-grid" id="quizGrid">
         {% for test in tests %}
-          <div class="quiz-card" data-quiz-id="{{ test.assignment_id }}">
+          <div class="quiz-card" data-quiz-id="{{ test.assignment_id }}" data-description="{{ test.problemStatement or '' }}">
             <div class="quiz-card-header">
               <h4 class="quiz-title">{{ test.testName }}</h4>
               <button class="quiz-delete-btn" onclick="deleteQuiz('{{ test.assignment_id }}', '{{ test.testName | e }}')" aria-label="Delete quiz">
@@ -439,6 +490,23 @@
           </div>
         {% endfor %}
       </div>
+
+      <!-- Pagination Controls -->
+      <div class="pagination">
+        {% if has_prev %}
+          <a href="/instructor/dashboard?page={{ page - 1 }}" class="pagination-btn">← Previous</a>
+        {% else %}
+          <span class="pagination-btn disabled">← Previous</span>
+        {% endif %}
+        
+        <span class="pagination-info">Page {{ page }} of {{ total_pages }}</span>
+        
+        {% if has_next %}
+          <a href="/instructor/dashboard?page={{ page + 1 }}" class="pagination-btn">Next →</a>
+        {% else %}
+          <span class="pagination-btn disabled">Next →</span>
+        {% endif %}
+      </div>
     {% else %}
       <div class="empty-state">
         <div class="empty-state-icon">🎯</div>
@@ -451,6 +519,37 @@
   </div>
 
   <script>
+    // Store original quiz data for filtering
+    const allQuizzes = Array.from(document.querySelectorAll('.quiz-card')).map(card => ({
+      element: card,
+      name: card.querySelector('.quiz-title')?.textContent || '',
+      description: card.getAttribute('data-description') || ''
+    }));
+
+    // Search functionality
+    const searchInput = document.getElementById('searchInput');
+    if (searchInput) {
+      searchInput.addEventListener('input', function() {
+        const searchTerm = this.value.toLowerCase();
+        const grid = document.getElementById('quizGrid');
+        
+        if (!searchTerm) {
+          // Show all quizzes
+          allQuizzes.forEach(quiz => {
+            quiz.element.style.display = '';
+          });
+          return;
+        }
+
+        // Filter quizzes by name or description
+        allQuizzes.forEach(quiz => {
+          const matches = quiz.name.toLowerCase().includes(searchTerm) || 
+                          quiz.description.toLowerCase().includes(searchTerm);
+          quiz.element.style.display = matches ? '' : 'none';
+        });
+      });
+    }
+
     function copyToClipboard(text) {
       navigator.clipboard.writeText(text).then(() => {
         alert('Quiz ID copied to clipboard!');

@@ -43,6 +43,16 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 # Add session middleware for storing instructor info
 app.add_middleware(SessionMiddleware, secret_key=os.getenv("SECRET_KEY", "your-secret-key-change-in-production"))
 
+# Add HTTP caching middleware for static files
+@app.middleware("http")
+async def add_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    # Cache static files for 1 year (immutable)
+    if request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        response.headers["Vary"] = "Accept-Encoding"
+    return response
+
 # Mount static files
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
@@ -82,16 +92,22 @@ INSTRUCTOR_CACHE_TTL_SECONDS = int(os.getenv("INSTRUCTOR_CACHE_TTL_SECONDS", "90
 instructor_cache = {}
 
 def fetch_instructor_tests(instructor_email: str) -> list:
-    """Fetch all quizzes for the instructor from the database."""
+    """Fetch all quizzes for the instructor from the database (optimized batch fetch)."""
     instructor_ref = db.reference(f'instructors/{sanitize_key(instructor_email)}/assignments')
     quiz_ids = instructor_ref.get() or {}
+    
+    if not quiz_ids:
+        return []
+
+    # Batch fetch all assignments and scores in 2 queries instead of N queries
+    all_assignments = db.reference('assignments').get() or {}
+    all_scores = db.reference('scores').get() or {}
 
     tests = []
     for quiz_id in quiz_ids.keys():
-        test_data = db.reference(f'assignments/{quiz_id}').get()
+        test_data = all_assignments.get(quiz_id)
         if test_data:
-            scores_ref = db.reference(f'scores/{quiz_id}')
-            scores_data = scores_ref.get() or {}
+            scores_data = all_scores.get(quiz_id, {})
 
             registered_scores = scores_data.get("registered", {}) if isinstance(scores_data, dict) else {}
             unregistered_scores = scores_data.get("_unregistered", {}) if isinstance(scores_data, dict) else {}
@@ -407,20 +423,39 @@ async def delete_quiz(request: Request, assignment_id: str):
         return JSONResponse({"success": False, "error": str(e)}, status_code=500)
 
 @app.get("/instructor/dashboard", response_class=HTMLResponse)
-async def instructor_dashboard(request: Request):
-    """Display instructor's dashboard with their quizzes"""
+async def instructor_dashboard(request: Request, page: int = 1):
+    """Display instructor's dashboard with their quizzes (paginated)"""
     instructor_email = request.session.get("instructor_email")
     
     if not instructor_email:
-        return RedirectResponse(url="/instructor/login", status_code=303)
+        return RedirectResponse(url="/instructor/dashboard", status_code=303)
     
     try:
-        tests, _ = get_cached_instructor_tests(instructor_email)
+        all_tests, _ = get_cached_instructor_tests(instructor_email)
+        
+        # Pagination settings
+        page_size = 20
+        total_tests = len(all_tests)
+        total_pages = (total_tests + page_size - 1) // page_size
+        page = max(1, min(page, total_pages or 1))
+        
+        start_idx = (page - 1) * page_size
+        end_idx = start_idx + page_size
+        tests = all_tests[start_idx:end_idx]
+        
+        # Calculate total participants attended across all quizzes
+        total_participants_attended = sum(test.get('attempted_count', 0) for test in all_tests)
         
         return templates.TemplateResponse("instructor_dashboard.html", {
             "request": request,
             "instructor_email": instructor_email,
-            "tests": tests
+            "tests": tests,
+            "page": page,
+            "total_pages": total_pages,
+            "total_tests": total_tests,
+            "total_participants_attended": total_participants_attended,
+            "has_prev": page > 1,
+            "has_next": page < total_pages
         })
         
     except Exception as e:
@@ -428,7 +463,13 @@ async def instructor_dashboard(request: Request):
         return templates.TemplateResponse("instructor_dashboard.html", {
             "request": request,
             "instructor_email": instructor_email,
-            "tests": []
+            "tests": [],
+            "page": 1,
+            "total_pages": 0,
+            "total_tests": 0,
+            "total_participants_attended": 0,
+            "has_prev": False,
+            "has_next": False
         })
 
 @app.get("/quiz_edit.html", response_class=HTMLResponse)
@@ -1209,6 +1250,10 @@ async def save_quiz(request: Request, payload: dict = Body(...)):
         db.reference(f'assignments/{assignment_id}').set(test_data)
         db.reference(f'instructors/{sanitize_key(instructor_email)}/assignments/{assignment_id}').set(True)
 
+        # Invalidate instructor cache to reflect new quiz
+        if instructor_email in instructor_cache:
+            del instructor_cache[instructor_email]
+
         return JSONResponse({"success": True, "assignment_id": assignment_id})
     except Exception as e:
         print(f"Error saving quiz (wizard): {e}")
@@ -1257,7 +1302,7 @@ async def generate_distractors(payload: dict = Body(...)):
         return JSONResponse({"error": "Failed to generate distractors"}, status_code=500)
 
 @app.post("/instructor/save_distractors")
-async def save_distractors(payload: dict = Body(...)):
+async def save_distractors(request: Request, payload: dict = Body(...)):
     try:
         assignment_id = payload.get("assignment_id")
         distractors = payload.get("distractors", {})
@@ -1266,6 +1311,11 @@ async def save_distractors(payload: dict = Body(...)):
             return JSONResponse({"success": False, "error": "Missing assignment_id"}, status_code=400)
 
         db.reference(f'assignments/{assignment_id}/distractors').set(distractors)
+
+        # Invalidate instructor cache when distractors are saved
+        instructor_email = request.session.get("instructor_email")
+        if instructor_email and instructor_email in instructor_cache:
+            del instructor_cache[instructor_email]
 
         return {"success": True, "redirect_url": f"/instructor/distractors/summary?assignment_id={assignment_id}"}
     except Exception as e:
