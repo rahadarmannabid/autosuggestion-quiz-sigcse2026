@@ -93,6 +93,22 @@ body {
   box-shadow: 0 0 0 2px rgba(35, 134, 54, 0.2);
 }
 
+.btn:disabled,
+.btn-primary:disabled {
+  background-color: #484f58;
+  border-color: #30363d;
+  color: #8b949e;
+  cursor: not-allowed;
+  opacity: 0.85;
+}
+
+.btn:disabled:hover,
+.btn-primary:disabled:hover {
+  background-color: #484f58;
+  border-color: #30363d;
+  box-shadow: none;
+}
+
 .btn-secondary {
   background-color: #1f6feb;
   border-color: #1f6feb;

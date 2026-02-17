@@ -82,6 +82,10 @@ initialize_app(cred, {
 # Template directory
 templates = Jinja2Templates(directory="templates")
 
+# Utility function for sanitizing Firebase keys
+def sanitize_key(key: str) -> str:
+    return re.sub(r'[.#$\[\]/:]', '_', key)
+
 # Email Configuration
 SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.gmail.com")
 SMTP_PORT = int(os.getenv("SMTP_PORT", 587))
@@ -162,8 +166,41 @@ def get_cached_instructor_tests(instructor_email: str, force_refresh: bool = Fal
     }
     return tests, False
 
-# In-memory OTP storage (email -> {otp, expiry})
-otp_store = {}
+# OTP storage functions using Firebase (shared across workers)
+def store_otp(email: str, otp: str, expiry: datetime, attempts: int = 0):
+    """Store OTP in Firebase"""
+    sanitized_email = sanitize_key(email)
+    otp_ref = db.reference(f'otps/{sanitized_email}')
+    otp_ref.set({
+        "otp": otp,
+        "expires": expiry.isoformat(),
+        "attempts": attempts
+    })
+
+def get_otp(email: str):
+    """Retrieve OTP from Firebase"""
+    sanitized_email = sanitize_key(email)
+    otp_ref = db.reference(f'otps/{sanitized_email}')
+    data = otp_ref.get()
+    if not data:
+        return None
+    return {
+        "otp": data.get("otp"),
+        "expires": datetime.fromisoformat(data.get("expires")),
+        "attempts": data.get("attempts", 0)
+    }
+
+def delete_otp(email: str):
+    """Delete OTP from Firebase"""
+    sanitized_email = sanitize_key(email)
+    otp_ref = db.reference(f'otps/{sanitized_email}')
+    otp_ref.delete()
+
+def update_otp_attempts(email: str, attempts: int):
+    """Update OTP attempt count in Firebase"""
+    sanitized_email = sanitize_key(email)
+    otp_ref = db.reference(f'otps/{sanitized_email}/attempts')
+    otp_ref.set(attempts)
 
 def send_otp_email(email: str, otp: str):
     """Send OTP code via email (runs in background task)"""
@@ -255,14 +292,10 @@ async def send_otp(request: Request, background_tasks: BackgroundTasks, email: s
         otp = ''.join([str(random.randint(0, 9)) for _ in range(6)])
         logger.info(f"Generated OTP for {email}: {otp}")
         
-        # Store OTP with expiration (3 minutes)
+        # Store OTP with expiration (3 minutes) in Firebase
         from datetime import datetime, timedelta
         expiry = datetime.now() + timedelta(minutes=3)
-        otp_store[email] = {
-            "otp": otp,
-            "expires": expiry,
-            "attempts": 0
-        }
+        store_otp(email, otp, expiry, attempts=0)
         
         # Send OTP via email in background (non-blocking)
         background_tasks.add_task(send_otp_email, email, otp)
@@ -293,20 +326,21 @@ async def verify_otp(request: Request, email: str = Form(...), otp: str = Form(.
         
         logger.info(f"OTP verification attempt from IP: {request.client.host} for email: {email}")
         
+        # Retrieve OTP from Firebase
+        stored_data = get_otp(email)
+        
         # Check if OTP exists for this email
-        if email not in otp_store:
+        if not stored_data:
             logger.warning(f"OTP not found for {email}")
             return templates.TemplateResponse("instructor_login.html", {
                 "request": request,
                 "error": "OTP expired or not found. Please request a new one."
             })
         
-        stored_data = otp_store[email]
-        
         # Check expiration
         from datetime import datetime
         if datetime.now() > stored_data["expires"]:
-            del otp_store[email]
+            delete_otp(email)
             logger.warning(f"OTP expired for {email}")
             return templates.TemplateResponse("instructor_login.html", {
                 "request": request,
@@ -315,7 +349,7 @@ async def verify_otp(request: Request, email: str = Form(...), otp: str = Form(.
         
         # Check attempts (max 5)
         if stored_data["attempts"] >= 5:
-            del otp_store[email]
+            delete_otp(email)
             logger.warning(f"Too many failed attempts for {email}")
             return templates.TemplateResponse("instructor_login.html", {
                 "request": request,
@@ -324,8 +358,8 @@ async def verify_otp(request: Request, email: str = Form(...), otp: str = Form(.
         
         # Verify OTP
         if otp == stored_data["otp"]:
-            # Clear OTP from store
-            del otp_store[email]
+            # Clear OTP from Firebase
+            delete_otp(email)
             
             # Create session
             request.session["instructor_email"] = email
@@ -336,9 +370,10 @@ async def verify_otp(request: Request, email: str = Form(...), otp: str = Form(.
             # Redirect to loading screen (preload data)
             return RedirectResponse(url="/instructor/loading", status_code=303)
         else:
-            # Increment attempts
-            stored_data["attempts"] += 1
-            attempts_remaining = 5 - stored_data["attempts"]
+            # Increment attempts in Firebase
+            new_attempts = stored_data["attempts"] + 1
+            update_otp_attempts(email, new_attempts)
+            attempts_remaining = 5 - new_attempts
             logger.warning(f"Invalid OTP for {email}. Attempts remaining: {attempts_remaining}")
             return templates.TemplateResponse("instructor_login.html", {
                 "request": request,
@@ -1233,6 +1268,17 @@ async def save_quiz(request: Request, payload: dict = Body(...)):
     if not instructor_email:
         return JSONResponse({"success": False, "error": "Not authenticated"}, status_code=401)
 
+    # Required fields
+    test_name = (payload.get("testName") or "").strip()
+    problem_statement = (payload.get("problemStatement") or "").strip()
+    max_attempt = int(payload.get("max_attempt", 1))
+    if not test_name:
+        return JSONResponse({"success": False, "error": "Quiz name is required."}, status_code=400)
+    if not problem_statement:
+        return JSONResponse({"success": False, "error": "Problem statement is required."}, status_code=400)
+    if max_attempt < 1:
+        return JSONResponse({"success": False, "error": "Max attempts must be at least 1."}, status_code=400)
+
     assignment_id = payload.get("assignment_id") or str(uuid.uuid4())
     participants_email = payload.get("participants_email", "")
     participants_id = [email.strip() for email in participants_email.split(',') if email.strip()] if participants_email else []
@@ -1240,12 +1286,12 @@ async def save_quiz(request: Request, payload: dict = Body(...)):
     try:
         test_data = {
             "assignment_id": assignment_id,
-            "testName": payload.get("testName", ""),
-            "problemStatement": payload.get("problemStatement", ""),
+            "testName": test_name,
+            "problemStatement": problem_statement,
             "constraints": payload.get("constraints", ""),
             "testCases": payload.get("testCases", ""),
             "solution": payload.get("solution", ""),
-            "max_attempt": int(payload.get("max_attempt", 1)),
+            "max_attempt": max_attempt,
             "time": int(payload.get("time", 0)),
             "timestamp": datetime.utcnow().isoformat() + 'Z',
             "participants_id": participants_id,
@@ -1493,9 +1539,6 @@ async def websocket_code_step(websocket: WebSocket, assignment_id: str):
         print("WebSocket error:", e)
         await websocket.close()
 
-
-def sanitize_key(key: str) -> str:
-    return re.sub(r'[.#$\[\]/:]', '_', key)
 
 def normalize_distractors(raw):
     if isinstance(raw, list):

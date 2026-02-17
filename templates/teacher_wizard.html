@@ -32,48 +32,50 @@
   <main class="container">
     <section class="panel" data-step="1">
       <h2>Quiz Setup</h2>
+      <p class="field-hint" style="margin-bottom: 16px; color: #6b7280; font-size: 0.9rem;">Fields marked with <span class="required-asterisk" style="color: #dc2626;">*</span> are required.</p>
       <div class="field-grid">
         <div>
-          <label for="testName">Quiz Name</label>
-          <input id="testName" type="text" placeholder="Intro to Sorting" />
+          <label for="testName">Quiz Name <span class="required-asterisk" style="color: #dc2626;" aria-label="required">*</span></label>
+          <input id="testName" type="text" placeholder="e.g. Intro to Sorting" required />
         </div>
         <div>
-          <label for="participants">Participants (comma-separated)</label>
-          <input id="participants" type="text" placeholder="student1@school.edu, student2@school.edu" />
+          <label for="time">Time Limit (minutes) <span style="color: #6b7280; font-weight: normal;">(0 = unlimited)</span></label>
+          <input id="time" type="number" min="0" value="0" title="Enter 0 for no time limit" />
         </div>
         <div>
-          <label for="time">Time Limit (minutes)</label>
-          <input id="time" type="number" min="0" value="0" />
-        </div>
-        <div>
-          <label for="maxAttempt">Max Attempts</label>
-          <input id="maxAttempt" type="number" min="1" value="1" />
+          <label for="maxAttempt">Max Attempts <span class="required-asterisk" style="color: #dc2626;" aria-label="required">*</span></label>
+          <input id="maxAttempt" type="number" min="1" value="1" required />
         </div>
       </div>
 
       <div style="margin-top: 16px;">
-        <label for="problemStatement">Problem Statement</label>
-        <textarea id="problemStatement" placeholder="Describe the problem..."></textarea>
+        <label for="problemStatement">Problem Statement <span class="required-asterisk" style="color: #dc2626;" aria-label="required">*</span></label>
+        <textarea id="problemStatement" placeholder="Describe the problem..." required></textarea>
       </div>
       <div style="margin-top: 16px;">
-        <label for="constraints">Constraints</label>
+        <label for="testCases">Test Cases <span style="color: #6b7280; font-weight: normal;">(optional)</span></label>
+        <textarea id="testCases" placeholder="Example inputs and outputs..."></textarea>
+      </div>
+      <div style="margin-top: 16px;">
+        <label for="constraints">Constraints <span style="color: #6b7280; font-weight: normal;">(optional)</span></label>
         <textarea id="constraints" placeholder="Optional constraints..."></textarea>
       </div>
       <div style="margin-top: 16px;">
-        <label for="testCases">Test Cases</label>
-        <textarea id="testCases" placeholder="Example inputs and outputs..."></textarea>
+        <label for="participants">Participants (comma-separated) <span style="color: #6b7280; font-weight: normal;">(optional)</span></label>
+        <input id="participants" type="text" placeholder="student1@school.edu, student2@school.edu" />
       </div>
 
       <div class="actions" style="margin-top: 18px;">
         <div class="loading hidden" id="generateLoading"><span class="spinner"></span>Generating solution...</div>
         <button class="btn btn-secondary" id="generateSolutionBtn">Generate Solution</button>
-        <button class="btn btn-primary" id="toReviewBtn" disabled>Continue to Review</button>
+        <button class="btn btn-primary" id="toReviewBtn" disabled title="Generate a solution first to continue">Continue to Review</button>
+        <p id="toReviewHint" class="btn-hint" style="margin: 8px 0 0 0; font-size: 0.85rem; color: #8b949e; display: none;">Disabled until solution is generated.</p>
       </div>
     </section>
 
     <section class="panel hidden" data-step="2">
       <h2>Review & Edit Solution</h2>
-      <label for="solutionText">Solution (editable)</label>
+      <label for="solutionText">Solution (editable) <span class="required-asterisk" style="color: #dc2626;" aria-label="required">*</span></label>
       <div id="solutionEditor" class="monaco-editor" aria-label="Solution editor"></div>
       <textarea id="solutionText" class="hidden" spellcheck="false"></textarea>
 
@@ -146,6 +148,7 @@
       solutionText: document.getElementById('solutionText'),
       generateSolutionBtn: document.getElementById('generateSolutionBtn'),
       toReviewBtn: document.getElementById('toReviewBtn'),
+      toReviewHint: document.getElementById('toReviewHint'),
       regenerateBtn: document.getElementById('regenerateBtn'),
       saveQuizBtn: document.getElementById('saveQuizBtn'),
       saveDistractorsBtn: document.getElementById('saveDistractorsBtn'),
@@ -172,6 +175,7 @@
       elements.solutionText.value = value;
       state.solution = value.trim();
       elements.toReviewBtn.disabled = !state.solution;
+      if (elements.toReviewHint) elements.toReviewHint.style.display = 'none';
     };
 
     const getDraftFromForm = () => ({
@@ -242,6 +246,7 @@
       elements.generateLoading.classList.toggle('hidden', !isLoading);
       elements.generateSolutionBtn.disabled = isLoading;
       elements.toReviewBtn.disabled = isLoading || !state.solution;
+      if (elements.toReviewHint) elements.toReviewHint.style.display = 'none';
       elements.regenerateBtn.disabled = isLoading;
     };
 
@@ -254,8 +259,17 @@
 
     const generateSolution = async () => {
       readForm();
-      if (!state.quiz.problemStatement) {
+      if (!state.quiz.testName || !state.quiz.testName.trim()) {
+        alert('Quiz name is required.');
+        return;
+      }
+      if (!state.quiz.problemStatement || !state.quiz.problemStatement.trim()) {
         alert('Problem statement is required.');
+        return;
+      }
+      const maxAttempt = Number(elements.maxAttempt.value);
+      if (!Number.isInteger(maxAttempt) || maxAttempt < 1) {
+        alert('Max attempts is required and must be at least 1.');
         return;
       }
 
@@ -294,6 +308,19 @@
     const saveQuiz = async () => {
       readForm();
       state.solution = getSolutionValue().trim();
+      if (!state.quiz.testName || !state.quiz.testName.trim()) {
+        alert('Quiz name is required.');
+        return;
+      }
+      if (!state.quiz.problemStatement || !state.quiz.problemStatement.trim()) {
+        alert('Problem statement is required.');
+        return;
+      }
+      const maxAttempt = Number(elements.maxAttempt.value);
+      if (!Number.isInteger(maxAttempt) || maxAttempt < 1) {
+        alert('Max attempts is required and must be at least 1.');
+        return;
+      }
       if (!state.solution) {
         alert('Solution is required.');
         return;
@@ -550,7 +577,19 @@
     });
 
     elements.generateSolutionBtn.addEventListener('click', generateSolution);
-    elements.toReviewBtn.addEventListener('click', () => goToStep(2));
+    elements.toReviewBtn.addEventListener('click', () => {
+      if (elements.toReviewBtn.disabled) {
+        if (elements.toReviewHint) {
+          elements.toReviewHint.style.display = 'block';
+          clearTimeout(window._toReviewHintTimeout);
+          window._toReviewHintTimeout = setTimeout(() => {
+            if (elements.toReviewHint) elements.toReviewHint.style.display = 'none';
+          }, 4000);
+        }
+        return;
+      }
+      goToStep(2);
+    });
     elements.regenerateBtn.addEventListener('click', generateSolution);
     elements.saveQuizBtn.addEventListener('click', saveQuiz);
     elements.saveDistractorsBtn.addEventListener('click', saveDistractors);
@@ -598,6 +637,7 @@
           elements.solutionText.value = value;
           state.solution = value.trim();
           elements.toReviewBtn.disabled = !state.solution;
+          if (elements.toReviewHint) elements.toReviewHint.style.display = 'none';
           saveDraft();
         });
 

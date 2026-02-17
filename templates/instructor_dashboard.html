@@ -468,7 +468,7 @@
 
             <div class="quiz-info">
               <span class="quiz-info-label">Time Limit</span>
-              <span class="quiz-info-value">{{ test.time }} minutes</span>
+              <span class="quiz-info-value">{% if test.time == 0 %}∞ (unlimited){% else %}{{ test.time }} minutes{% endif %}</span>
             </div>
 
             <div class="quiz-info">

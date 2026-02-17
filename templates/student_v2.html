@@ -364,6 +364,22 @@
       color: #cccccc;
     }
 
+    .time-limit-display {
+      font-size: 12px;
+      color: #cccccc;
+      font-weight: 500;
+    }
+    .time-limit-display.unlimited {
+      color: #8b949e;
+    }
+    .time-limit-display.warning {
+      color: #f85149;
+      animation: pulse-warning 1s ease-in-out infinite;
+    }
+    @keyframes pulse-warning {
+      50% { opacity: 0.7; }
+    }
+
     /* Terminal Output Section */
     .terminal-section {
       background-color: #1e1e1e;
@@ -541,7 +557,10 @@
   <div class="main">
     <div class="editor-titlebar">
       <h1>Python Code Quiz</h1>
-      <div id="attemptCounter">Attempts left: {{ max_attempt }}</div>
+      <div style="display: flex; align-items: center; gap: 20px;">
+        <div id="attemptCounter">Attempts left: {{ max_attempt }}</div>
+        <div id="timeLimitDisplay" class="time-limit-display"></div>
+      </div>
     </div>
 
     <div class="editor-tabs">
@@ -603,9 +622,12 @@
     const assignmentId = "{{ assignment_id }}";
     const maxAttemptsPerLine = {{ max_attempt }};
     const user_id = "{{ email }}";
+    const timeLimitMinutes = {{ time }};
     const socket = new WebSocket(`ws://${location.host}/ws/code/step/${assignmentId}?email=${encodeURIComponent(user_id)}`);
 
     let currentAttemptCount = 0;
+    let quizSubmitted = false;
+    let timeLimitIntervalId = null;
     let currentCorrectAnswer = "";
     let currentLineNumber = 0;
     let editorLines = [];
@@ -619,6 +641,39 @@
     let correctCount = 0;
     let incorrectCount = 0;
     let quizStartTime = performance.now();
+
+    (function initTimeLimit() {
+      const el = document.getElementById("timeLimitDisplay");
+      if (!el) return;
+      if (timeLimitMinutes <= 0) {
+        el.textContent = "Time: ∞ (unlimited)";
+        el.className = "time-limit-display unlimited";
+        return;
+      }
+      const totalSeconds = timeLimitMinutes * 60;
+      function updateCountdown() {
+        const elapsed = (performance.now() - quizStartTime) / 1000;
+        let remaining = Math.max(0, totalSeconds - elapsed);
+        if (remaining <= 0) {
+          if (timeLimitIntervalId) clearInterval(timeLimitIntervalId);
+          timeLimitIntervalId = null;
+          el.textContent = "Time's up!";
+          el.classList.add("warning");
+          if (!quizSubmitted) {
+            showToast("⏱️ Time's up! Submitting your quiz...");
+            submitQuiz(true);
+          }
+          return;
+        }
+        const m = Math.floor(remaining / 60);
+        const s = Math.floor(remaining % 60);
+        el.textContent = `Time left: ${m}:${s.toString().padStart(2, "0")}`;
+        el.classList.remove("warning");
+        if (remaining <= 60) el.classList.add("warning");
+      }
+      updateCountdown();
+      timeLimitIntervalId = setInterval(updateCountdown, 1000);
+    })();
 
     socket.onmessage = function (event) {
       const data = JSON.parse(event.data);
@@ -790,6 +845,11 @@
 
     function checkCompletion() {
       if (quizCompleted && editorLines.length === totalLines) {
+        quizSubmitted = true;
+        if (timeLimitIntervalId) {
+          clearInterval(timeLimitIntervalId);
+          timeLimitIntervalId = null;
+        }
         const totalTime = ((performance.now() - quizStartTime) / 1000).toFixed(1);
 
         // Show toast notification
@@ -906,14 +966,19 @@
       });
     }
 
-    function submitQuiz() {
-      if (editorLines.length === 0) {
+    function submitQuiz(byTimer) {
+      if (quizSubmitted) return;
+      if (editorLines.length === 0 && !byTimer) {
         showToast("❌ No code to submit");
         return;
       }
+      quizSubmitted = true;
+      if (timeLimitIntervalId) {
+        clearInterval(timeLimitIntervalId);
+        timeLimitIntervalId = null;
+      }
 
-      // Show submission toast
-      showToast("📤 Submitting your answers...");
+      if (!byTimer) showToast("📤 Submitting your answers...");
 
       // Mark quiz as completed (even if partial)
       fetch("/mark_completed", {

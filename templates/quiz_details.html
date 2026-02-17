@@ -304,7 +304,7 @@
         </div>
         <div class="info-card">
           <div class="info-label">Time Limit</div>
-          <div class="info-value">{{ time_limit }} min</div>
+          <div class="info-value">{% if time_limit == 0 or time_limit == "N/A" %}∞ (unlimited){% else %}{{ time_limit }} min{% endif %}</div>
         </div>
       </div>
     </div>

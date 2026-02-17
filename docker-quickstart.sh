@@ -30,14 +30,36 @@ setup_firebase() {
     echo ""
     echo "🔐 Setting up Firebase credentials..."
     
-    if [ ! -f "$SCRIPT_DIR/.env.json" ]; then
-        echo "❌ Firebase credentials not found at .env.json"
-        echo "📝 Please download your service account JSON from:"
-        echo "   Firebase Console > Project Settings > Service Accounts"
-        echo "   and save it as: .env.json in the root directory"
+    # Check if .env.json already exists
+    if [ -f "$SCRIPT_DIR/.env.json" ]; then
+        echo "✅ Firebase credentials found (.env.json)"
+        return 0
+    fi
+    
+    # Check if .env file exists
+    if [ ! -f "$SCRIPT_DIR/.env" ]; then
+        echo "❌ Neither .env.json nor .env file found"
+        echo "📝 Please create .env file with Firebase credentials"
         exit 1
     fi
-    echo "✅ Firebase credentials found"
+    
+    echo "📝 Found .env file, generating Firebase JSON from environment variables..."
+    
+    # Make the generation script executable
+    chmod +x "$SCRIPT_DIR/generate-firebase-json.sh"
+    
+    # Run the script to generate .env.json from .env
+    if ! "$SCRIPT_DIR/generate-firebase-json.sh"; then
+        echo "❌ Failed to generate Firebase JSON"
+        echo "📝 Please ensure your .env file has all required Firebase variables:"
+        echo "   - FIREBASE_PROJECT_ID"
+        echo "   - FIREBASE_PRIVATE_KEY_ID"
+        echo "   - FIREBASE_PRIVATE_KEY"
+        echo "   - FIREBASE_CLIENT_EMAIL"
+        echo "   - FIREBASE_CLIENT_ID"
+        echo "   - FIREBASE_CLIENT_CERT_URL"
+        exit 1
+    fi
 }
 
 # Build Docker image
