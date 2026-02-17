@@ -335,6 +335,49 @@
       left: 2px;
     }
 
+    /* Max attempts reached – Continue panel */
+    .continue-panel {
+      padding: 16px;
+      background-color: #252526;
+      border: 1px solid #454545;
+      border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .continue-panel .continue-message {
+      color: #e0e0e0;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .continue-panel pre {
+      margin: 0 0 14px 0;
+      padding: 12px 14px;
+      background: #1e1e1e;
+      border-radius: 6px;
+      border: 1px solid #3e3e42;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .continue-panel pre code {
+      font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+      background: transparent !important;
+      padding: 0 !important;
+    }
+    .continue-panel .continue-btn {
+      display: inline-block;
+      background: #238636;
+      color: #fff;
+      border: none;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .continue-panel .continue-btn:hover {
+      background: #2ea043;
+    }
+
     /* Suggestions Hint Bar */
     .suggestions-hint {
       background-color: #252526;
@@ -490,25 +533,46 @@
 
     .toast {
       position: fixed;
-      bottom: 30px;
-      right: 30px;
-      background-color: #323233;
-      color: #ffffff;
-      padding: 12px 18px;
-      border-radius: 4px;
-      font-size: 13px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-      z-index: 1000;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: #252526;
+      color: #e0e0e0;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), 0 0 1px rgba(255, 255, 255, 0.06);
+      z-index: 10000;
       opacity: 0;
       animation: toast-in-out 3s ease forwards;
-      border-left: 3px solid #007acc;
+      border: 1px solid #3e3e42;
+      max-width: min(90vw, 380px);
+      text-align: left;
+    }
+    .toast .toast-message { margin: 0 0 4px 0; }
+    .toast .toast-message:last-child { margin-bottom: 0; }
+    .toast pre {
+      margin: 0;
+      padding: 6px 10px;
+      background: #1e1e1e;
+      border-radius: 4px;
+      border: 1px solid #3e3e42;
+      overflow-x: auto;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .toast pre code {
+      font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+      background: transparent !important;
+      padding: 0 !important;
     }
 
     @keyframes toast-in-out {
-      0%   { opacity: 0; transform: translateY(20px); }
-      10%  { opacity: 1; transform: translateY(0); }
-      90%  { opacity: 1; transform: translateY(0); }
-      100% { opacity: 0; transform: translateY(20px); }
+      0%   { opacity: 0; transform: translate(-50%, -20px); }
+      12%  { opacity: 1; transform: translate(-50%, 0); }
+      88%  { opacity: 1; transform: translate(-50%, 0); }
+      100% { opacity: 0; transform: translate(-50%, -12px); }
     }
 
     /* Scrollbar styling */
@@ -532,9 +596,7 @@
     }
   </style>
   <script>
-    if (performance.getEntriesByType("navigation")[0]?.type === "reload") {
-      window.location.replace("/student_v1.html");
-    }
+    /* Allow reload: student resumes where they left off via WebSocket ready + resume_index/editor_lines */
   </script>
 </head>
 <body>
@@ -543,13 +605,13 @@
     <div class="sidebar-content">
       <h2>Problem Statement</h2>
       <pre>{{ problemStatement }}</pre>
-      {% if constraints %}
-      <h2>Constraints</h2>
-      <pre>{{ constraints }}</pre>
-      {% endif %}
       {% if testCases %}
       <h2>Test Cases</h2>
       <pre>{{ testCases }}</pre>
+      {% endif %}
+      {% if constraints %}
+      <h2>Constraints</h2>
+      <pre>{{ constraints }}</pre>
       {% endif %}
     </div>
   </div>
@@ -626,6 +688,7 @@
     const socket = new WebSocket(`ws://${location.host}/ws/code/step/${assignmentId}?email=${encodeURIComponent(user_id)}`);
 
     let currentAttemptCount = 0;
+    let currentChoicesCount = 1;
     let quizSubmitted = false;
     let timeLimitIntervalId = null;
     let currentCorrectAnswer = "";
@@ -640,7 +703,17 @@
     let totalAttempts = 0;
     let correctCount = 0;
     let incorrectCount = 0;
-    let quizStartTime = performance.now();
+    const QUIZ_START_KEY = "quizStart_" + assignmentId + "_" + encodeURIComponent(user_id).replace(/%/g, "_");
+    let quizStartTimestamp = (function () {
+      const saved = sessionStorage.getItem(QUIZ_START_KEY);
+      if (saved) {
+        const t = parseInt(saved, 10);
+        if (!isNaN(t)) return t;
+      }
+      const now = Date.now();
+      sessionStorage.setItem(QUIZ_START_KEY, String(now));
+      return now;
+    })();
 
     (function initTimeLimit() {
       const el = document.getElementById("timeLimitDisplay");
@@ -652,7 +725,7 @@
       }
       const totalSeconds = timeLimitMinutes * 60;
       function updateCountdown() {
-        const elapsed = (performance.now() - quizStartTime) / 1000;
+        const elapsed = (Date.now() - quizStartTimestamp) / 1000;
         let remaining = Math.max(0, totalSeconds - elapsed);
         if (remaining <= 0) {
           if (timeLimitIntervalId) clearInterval(timeLimitIntervalId);
@@ -723,6 +796,7 @@
     function renderQuestion(data) {
       currentCorrectAnswer = data.answer;
       currentLineNumber = data.line_number;
+      currentChoicesCount = (data.choices && data.choices.length) ? data.choices.length : 1;
 
       const container = document.getElementById("inlineSuggestions");
       const hintBar = document.getElementById("suggestionsHint");
@@ -806,16 +880,43 @@
 
       if (isCorrect) {
         correctCount++;
-        showToast("✅ Correct!");
+        if (currentChoicesCount > 1) showToast("✅ Correct!");
         finalizeLine(currentCorrectAnswer);
       } else if (currentAttemptCount >= maxAttemptsPerLine) {
         incorrectCount++;
-        showToast(`❌ Max attempts reached. Correct: ${currentCorrectAnswer}`);
-        finalizeLine(currentCorrectAnswer);
+        showMaxAttemptsReachedPanel(currentCorrectAnswer);
       } else {
         showToast(`❌ Incorrect. ${maxAttemptsPerLine - currentAttemptCount} attempts left`);
         attemptStartTime = performance.now();
       }
+    }
+
+    function showMaxAttemptsReachedPanel(correctCode) {
+      const container = document.getElementById("inlineSuggestions");
+      container.innerHTML = "";
+      container.classList.add("inline-suggestions");
+      const panel = document.createElement("div");
+      panel.className = "continue-panel";
+      const msg = document.createElement("div");
+      msg.className = "continue-message";
+      msg.textContent = "❌ Max attempts reached. Review the correct answer, then click Continue.";
+      panel.appendChild(msg);
+      const pre = document.createElement("pre");
+      const code = document.createElement("code");
+      code.className = "language-python";
+      code.textContent = correctCode;
+      pre.appendChild(code);
+      panel.appendChild(pre);
+      const btn = document.createElement("button");
+      btn.className = "continue-btn";
+      btn.type = "button";
+      btn.textContent = "Continue";
+      btn.onclick = () => {
+        finalizeLine(currentCorrectAnswer);
+      };
+      panel.appendChild(btn);
+      container.appendChild(panel);
+      if (window.Prism && Prism.highlightElement) Prism.highlightElement(code);
     }
 
     function finalizeLine(correctLine) {
@@ -850,7 +951,7 @@
           clearInterval(timeLimitIntervalId);
           timeLimitIntervalId = null;
         }
-        const totalTime = ((performance.now() - quizStartTime) / 1000).toFixed(1);
+        const totalTime = ((Date.now() - quizStartTimestamp) / 1000).toFixed(1);
 
         // Show toast notification
         showToast("🎉 Quiz Completed! Submitting your answers...");
@@ -893,12 +994,28 @@
       lineInfoElement.textContent = `Ln ${lineCount}, Col 1`;
     }
 
-    function showToast(message) {
+    function showToast(message, options) {
       const toast = document.createElement("div");
       toast.className = "toast";
-      toast.textContent = message;
-      document.body.appendChild(toast);
-      setTimeout(() => toast.remove(), 3000);
+      const msgSpan = document.createElement("div");
+      msgSpan.className = "toast-message";
+      msgSpan.textContent = message;
+      toast.appendChild(msgSpan);
+      if (options && options.code !== undefined && options.code !== "") {
+        const pre = document.createElement("pre");
+        const code = document.createElement("code");
+        code.className = "language-python";
+        code.textContent = options.code;
+        pre.appendChild(code);
+        toast.appendChild(pre);
+        document.body.appendChild(toast);
+        if (window.Prism && Prism.highlightElement) {
+          Prism.highlightElement(code);
+        }
+      } else {
+        document.body.appendChild(toast);
+      }
+      setTimeout(() => toast.remove(), 4000);
     }
 
     function runCode() {
@@ -973,6 +1090,7 @@
         return;
       }
       quizSubmitted = true;
+      try { sessionStorage.removeItem(QUIZ_START_KEY); } catch (e) {}
       if (timeLimitIntervalId) {
         clearInterval(timeLimitIntervalId);
         timeLimitIntervalId = null;

@@ -67,9 +67,7 @@
 
       <div class="actions" style="margin-top: 18px;">
         <div class="loading hidden" id="generateLoading"><span class="spinner"></span>Generating solution...</div>
-        <button class="btn btn-secondary" id="generateSolutionBtn">Generate Solution</button>
-        <button class="btn btn-primary" id="toReviewBtn" disabled title="Generate a solution first to continue">Continue to Review</button>
-        <p id="toReviewHint" class="btn-hint" style="margin: 8px 0 0 0; font-size: 0.85rem; color: #8b949e; display: none;">Disabled until solution is generated.</p>
+        <button class="btn btn-primary" id="generateSolutionBtn">Generate Solution</button>
       </div>
     </section>
 
@@ -147,8 +145,6 @@
       testCases: document.getElementById('testCases'),
       solutionText: document.getElementById('solutionText'),
       generateSolutionBtn: document.getElementById('generateSolutionBtn'),
-      toReviewBtn: document.getElementById('toReviewBtn'),
-      toReviewHint: document.getElementById('toReviewHint'),
       regenerateBtn: document.getElementById('regenerateBtn'),
       saveQuizBtn: document.getElementById('saveQuizBtn'),
       saveDistractorsBtn: document.getElementById('saveDistractorsBtn'),
@@ -174,8 +170,6 @@
       }
       elements.solutionText.value = value;
       state.solution = value.trim();
-      elements.toReviewBtn.disabled = !state.solution;
-      if (elements.toReviewHint) elements.toReviewHint.style.display = 'none';
     };
 
     const getDraftFromForm = () => ({
@@ -245,8 +239,6 @@
     const setLoading = (isLoading) => {
       elements.generateLoading.classList.toggle('hidden', !isLoading);
       elements.generateSolutionBtn.disabled = isLoading;
-      elements.toReviewBtn.disabled = isLoading || !state.solution;
-      if (elements.toReviewHint) elements.toReviewHint.style.display = 'none';
       elements.regenerateBtn.disabled = isLoading;
     };
 
@@ -577,19 +569,6 @@
     });
 
     elements.generateSolutionBtn.addEventListener('click', generateSolution);
-    elements.toReviewBtn.addEventListener('click', () => {
-      if (elements.toReviewBtn.disabled) {
-        if (elements.toReviewHint) {
-          elements.toReviewHint.style.display = 'block';
-          clearTimeout(window._toReviewHintTimeout);
-          window._toReviewHintTimeout = setTimeout(() => {
-            if (elements.toReviewHint) elements.toReviewHint.style.display = 'none';
-          }, 4000);
-        }
-        return;
-      }
-      goToStep(2);
-    });
     elements.regenerateBtn.addEventListener('click', generateSolution);
     elements.saveQuizBtn.addEventListener('click', saveQuiz);
     elements.saveDistractorsBtn.addEventListener('click', saveDistractors);
@@ -636,8 +615,6 @@
           const value = solutionEditor.getValue();
           elements.solutionText.value = value;
           state.solution = value.trim();
-          elements.toReviewBtn.disabled = !state.solution;
-          if (elements.toReviewHint) elements.toReviewHint.style.display = 'none';
           saveDraft();
         });
 
